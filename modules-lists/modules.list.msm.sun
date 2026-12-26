@@ -118,13 +118,4 @@ gh_virt_wdt.ko
 bcl_pmic5.ko
 deferred-free-helper.ko
 qcom-cpufreq-hw.ko
-gunyah_hypercall.ko
-gunyah_ioeventfd.ko
-gunyah_irqfd.ko
-gunyah.ko
-gunyah_platform_hooks.ko
-gunyah_qcom.ko
-gunyah_qtvm.ko
-gunyah_rsc_mgr.ko
 gunyah_trace.ko
-gunyah_vcpu.ko
