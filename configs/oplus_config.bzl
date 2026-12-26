@@ -81,8 +81,10 @@ _oplus_perf_configs = {
     "canoe": _common_oplus_perf_config | {
         # Add canoe-specific configs here if needed
     },
-    "sun": _common_oplus_perf_config | {
-        # Add sun-specific configs here if needed
+    # The OnePlus 13 drivers are DDK modules with their own Kconfig, see
+    # sun_perf_oplus.bzl for what it needs from this tree.
+    "sun": {
+        "CONFIG_OPLUS_SYSTEM_KERNEL_QCOM": "y",
     },
     "art": _common_oplus_perf_config | {
         # Add art-specific configs here if needed
@@ -97,8 +99,8 @@ _oplus_consolidate_configs = {
     "canoe": _common_oplus_consolidate_config | {
         # Add canoe-specific configs here if needed
     },
-    "sun": _common_oplus_consolidate_config | {
-        # Add sun-specific configs here if needed
+    "sun": {
+        "CONFIG_OPLUS_SYSTEM_KERNEL_QCOM": "y",
     },
     "art": _common_oplus_consolidate_config | {
         # Add art-specific configs here if needed
