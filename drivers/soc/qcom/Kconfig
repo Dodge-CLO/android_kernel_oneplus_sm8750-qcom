@@ -1284,4 +1284,7 @@ config QCOM_SC_TCM_MEM
 	  PAGE_SIZE bytes.
 
           If not sure, say N.
+
+source "$(KCONFIG_EXT_PREFIX)drivers/soc/qcom/tmecom/Kconfig"
+
 endmenu

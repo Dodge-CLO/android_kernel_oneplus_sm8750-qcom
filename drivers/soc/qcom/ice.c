@@ -18,6 +18,9 @@
 #include <linux/platform_device.h>
 
 #include <linux/firmware/qcom/qcom_scm.h>
+#if IS_ENABLED(CONFIG_MSM_TMECOM_QMP)
+#include <linux/tme_hwkm_master.h>
+#endif
 
 #include <soc/qcom/ice.h>
 
@@ -60,6 +63,10 @@ union crypto_cfg {
 
 #define HWKM_OFFSET				0x8000
 
+#define QCOM_ICE_REG_HWKM_IPCAT_VERSION		(HWKM_OFFSET + 0x0000)
+#define QCOM_ICE_HWKM_V2_0_0			0x02000000
+#define QCOM_ICE_HWKM_V2_1_0			0x02010000
+
 #define QCOM_ICE_REG_HWKM_TZ_KM_CTL		(HWKM_OFFSET + 0x1000)
 #define QCOM_ICE_HWKM_DISABLE_CRC_CHECKS_VAL	(BIT(1) | BIT(2))
 
@@ -69,6 +76,13 @@ union crypto_cfg {
 #define QCOM_ICE_HWKM_BOOT_CMD_LIST1_DONE	BIT(2)
 #define QCOM_ICE_HWKM_CRYPTO_BIST_DONE_V2	BIT(7)
 #define QCOM_ICE_HWKM_BIST_DONE_V2		BIT(9)
+
+#define QCOM_ICE_REG_HWKM_TPKEY_RECEIVE_CTL	(HWKM_OFFSET + 0x101C)
+#define QCOM_ICE_HWKM_TPKEY_EN			BIT(8)
+#define QCOM_ICE_HWKM_ICE_SLAVE_TPKEY_VAL	0x18C
+
+#define QCOM_ICE_REG_HWKM_TPKEY_RECEIVE_STATUS	(HWKM_OFFSET + 0x1020)
+#define QCOM_ICE_HWKM_TPKEY_MAX_RETRIES		1000
 
 #define QCOM_ICE_REG_HWKM_BANK0_BANKN_IRQ_STATUS (HWKM_OFFSET + 0x2008)
 #define QCOM_ICE_HWKM_RSP_FIFO_CLEAR_VAL	BIT(3)
@@ -291,10 +305,75 @@ int qcom_ice_suspend(struct qcom_ice *ice)
 }
 EXPORT_SYMBOL_GPL(qcom_ice_suspend);
 
+/* HWKM v2.0 reserves the first 10 slots of the ICE slave */
 static unsigned int translate_hwkm_slot(struct qcom_ice *ice, unsigned int slot)
 {
-	return slot * 2;
+	u32 version = qcom_ice_readl(ice, QCOM_ICE_REG_HWKM_IPCAT_VERSION);
+	unsigned int offset = 0;
+
+	if (version >= QCOM_ICE_HWKM_V2_0_0 && version < QCOM_ICE_HWKM_V2_1_0)
+		offset = 10;
+
+	return slot * 2 + offset;
 }
+
+#if IS_ENABLED(CONFIG_MSM_TMECOM_QMP)
+static bool qcom_ice_is_tpkey_set(struct qcom_ice *ice)
+{
+	u32 val;
+
+	val = qcom_ice_readl(ice,
+		QCOM_ICE_REG_HWKM_TPKEY_RECEIVE_STATUS);
+
+	return ((val >> 8) == 0x1);
+}
+
+static int qcom_ice_set_tpkey(struct qcom_ice *ice)
+{
+	struct tme_ext_err_info errinfo = {0};
+	int status;
+	int retries = 0;
+	u32 val;
+
+	val = qcom_ice_readl(ice,
+		QCOM_ICE_REG_HWKM_TPKEY_RECEIVE_CTL);
+	val &= ~QCOM_ICE_HWKM_TPKEY_EN;
+	qcom_ice_writel(ice, val,
+		QCOM_ICE_REG_HWKM_TPKEY_RECEIVE_CTL);
+	wmb();
+	qcom_ice_writel(ice, QCOM_ICE_HWKM_ICE_SLAVE_TPKEY_VAL,
+		QCOM_ICE_REG_HWKM_TPKEY_RECEIVE_CTL);
+	wmb();
+
+	status = tme_hwkm_master_broadcast_transportkey(&errinfo);
+	while ((status == -ENODEV || status == -EAGAIN) &&
+	       retries < QCOM_ICE_HWKM_TPKEY_MAX_RETRIES) {
+		usleep_range(8000, 12000);
+		status = tme_hwkm_master_broadcast_transportkey(&errinfo);
+		retries++;
+	}
+
+	val = qcom_ice_readl(ice,
+		QCOM_ICE_REG_HWKM_TPKEY_RECEIVE_CTL);
+	val &= ~QCOM_ICE_HWKM_TPKEY_EN;
+	qcom_ice_writel(ice, val,
+		QCOM_ICE_REG_HWKM_TPKEY_RECEIVE_CTL);
+	wmb();
+
+	if (status) {
+		dev_err(ice->dev,
+			"HWKM transport key broadcast failed: %d\n", status);
+		return status;
+	}
+
+	if (!qcom_ice_is_tpkey_set(ice)) {
+		dev_err(ice->dev, "HWKM transport key not latched by ICE\n");
+		return -EINVAL;
+	}
+
+	return 0;
+}
+#endif
 
 static int qcom_ice_program_wrapped_key(struct qcom_ice *ice, unsigned int slot,
 					const struct blk_crypto_key *bkey)
@@ -315,6 +394,14 @@ static int qcom_ice_program_wrapped_key(struct qcom_ice *ice, unsigned int slot,
 		dev_err_ratelimited(dev, "HWKM not yet initialized\n");
 		return -EINVAL;
 	}
+
+#if IS_ENABLED(CONFIG_MSM_TMECOM_QMP)
+	if (!qcom_ice_is_tpkey_set(ice)) {
+		err = qcom_ice_set_tpkey(ice);
+		if (err)
+			return err;
+	}
+#endif
 
 	/* Clear CFGE before programming the key. */
 	qcom_ice_writel(ice, 0x0, QCOM_ICE_REG_CRYPTOCFG(slot));

@@ -225,4 +225,4 @@ obj-$(CONFIG_MSM_SEB_RPMSG) += slate_events_bridge_rpmsg.o
 obj-$(CONFIG_QCOM_PBS) += qcom-pbs.o
 
 obj-$(CONFIG_MSM_BAM_DMUX) += bam_dmux.o
-
+obj-$(CONFIG_MSM_TMECOM_QMP) += tmecom/
