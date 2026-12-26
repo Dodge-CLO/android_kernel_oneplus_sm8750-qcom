@@ -235,6 +235,8 @@ extern int qcom_scm_config_set_ice_key(uint32_t index, phys_addr_t paddr,
 				       size_t size, uint32_t cipher,
 				       unsigned int data_unit,
 				       unsigned int ce);
+extern int qcom_scm_ice_set_wrapped_key_v2(u32 index, const u8 *key,
+					   u32 key_size);
 extern int qcom_scm_clear_ice_key(uint32_t index, unsigned int ce);
 
 extern int qcom_scm_derive_raw_secret(phys_addr_t paddr_key, size_t size_key,

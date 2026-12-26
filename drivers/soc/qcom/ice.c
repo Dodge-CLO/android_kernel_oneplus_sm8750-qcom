@@ -111,6 +111,7 @@ struct qcom_ice {
 
 	struct clk *core_clk;
 	bool use_hwkm;
+	bool hwkm_scm_v2;
 	bool hwkm_init_complete;
 };
 
@@ -155,10 +156,18 @@ static bool qcom_ice_check_supported(struct qcom_ice *ice)
 	 * ICE-capable storage driver(s) need to know early on whether to
 	 * advertise support for raw keys or wrapped keys, HWKM cannot be used
 	 * unconditionally.  A module parameter is used to opt into using it.
+	 *
+	 * SM8750 firmware is only known to work with the older interface, where
+	 * userspace gets keys from KeyMint and Linux only programs, clears and
+	 * derives.  Don't depend on the newer calls there, or wrapped keys that
+	 * already protect the device's data become unusable.
 	 */
+	ice->hwkm_scm_v2 = of_machine_is_compatible("qcom,sun") &&
+			   of_property_read_bool(dev->of_node, "qcom,ice-use-hwkm");
+
 	if ((major >= 4 ||
 	     (major == 3 && (minor >= 3 || (minor == 2 && step >= 1)))) &&
-	    qcom_scm_has_wrapped_key_support()) {
+	    (ice->hwkm_scm_v2 || qcom_scm_has_wrapped_key_support())) {
 		if (qcom_ice_use_wrapped_keys) {
 			dev_info(dev, "Using HWKM. Supporting wrapped keys only.\n");
 			ice->use_hwkm = true;
@@ -407,11 +416,16 @@ static int qcom_ice_program_wrapped_key(struct qcom_ice *ice, unsigned int slot,
 	qcom_ice_writel(ice, 0x0, QCOM_ICE_REG_CRYPTOCFG(slot));
 
 	/* Call into TrustZone to program the wrapped key using HWKM. */
-	err = qcom_scm_ice_set_key(translate_hwkm_slot(ice, slot), bkey->bytes,
-				   bkey->size, cfg.capidx, cfg.dusize);
+	if (ice->hwkm_scm_v2)
+		err = qcom_scm_ice_set_wrapped_key_v2(translate_hwkm_slot(ice, slot),
+						      bkey->bytes, bkey->size);
+	else
+		err = qcom_scm_ice_set_key(translate_hwkm_slot(ice, slot),
+					   bkey->bytes, bkey->size,
+					   cfg.capidx, cfg.dusize);
 	if (err) {
 		dev_err_ratelimited(dev,
-				    "qcom_scm_ice_set_key failed; err=%d, slot=%u\n",
+				    "programming wrapped key failed; err=%d, slot=%u\n",
 				    err, slot);
 		return err;
 	}

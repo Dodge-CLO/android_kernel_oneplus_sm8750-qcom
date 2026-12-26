@@ -2248,6 +2248,37 @@ int qcom_scm_config_set_ice_key(uint32_t index, phys_addr_t paddr, size_t size,
 }
 EXPORT_SYMBOL(qcom_scm_config_set_ice_key);
 
+/**
+ * qcom_scm_ice_set_wrapped_key_v2() - Program a wrapped key with the v2 call
+ * @index: the HWKM keyslot into which to set the key
+ * @key: the ephemerally-wrapped key to program
+ * @key_size: the size of the key in bytes
+ *
+ * For firmware that takes wrapped keys through CONFIG_SET_ICE_KEY_V2.  The
+ * cipher and data unit size are not passed: the caller sets them in CRYPTOCFG.
+ *
+ * Return: 0 on success; -errno on failure.
+ */
+int qcom_scm_ice_set_wrapped_key_v2(u32 index, const u8 *key, u32 key_size)
+{
+	int ret;
+
+	void *keybuf __free(qcom_tzmem) = qcom_tzmem_alloc(__scm->mempool,
+							   key_size,
+							   GFP_KERNEL);
+	if (!keybuf)
+		return -ENOMEM;
+	memcpy(keybuf, key, key_size);
+
+	ret = qcom_scm_config_set_ice_key(index, qcom_tzmem_to_phys(keybuf),
+					  key_size, 0, 0, 0);
+
+	memzero_explicit(keybuf, key_size);
+
+	return ret;
+}
+EXPORT_SYMBOL_GPL(qcom_scm_ice_set_wrapped_key_v2);
+
 int qcom_scm_clear_ice_key(uint32_t index,  unsigned int ce)
 {
 	struct qcom_scm_desc desc = {
