@@ -2,6 +2,7 @@ load("//build:msm_kernel_extensions.bzl", "define_bootsys_image")
 load("//build/kernel/kleaf:kernel.bzl", "kernel_module_group")
 load(":configs/sun_consolidate.bzl", "sun_consolidate_config")
 load(":configs/sun_perf.bzl", "sun_perf_config")
+load(":configs/sun_perf_oplus.bzl", "sun_perf_oplus_config")
 load(":configs/sun_tuivm.bzl", "sun_tuivm_config")
 load(":configs/sun_tuivm_debug.bzl", "sun_tuivm_debug_config")
 load(":kleaf-scripts/android_build.bzl", "define_typical_abl", "define_typical_android_build")
@@ -18,7 +19,7 @@ def define_sun():
     define_typical_android_build(
         name = "sun",
         consolidate_config = sun_consolidate_config,
-        perf_config = sun_perf_config,
+        perf_config = dict(sun_perf_config, **sun_perf_oplus_config),
         consolidate_kwargs = {
             "config_path": "configs/sun_consolidate.bzl",
         },
