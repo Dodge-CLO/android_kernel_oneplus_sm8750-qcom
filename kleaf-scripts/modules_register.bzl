@@ -13,6 +13,7 @@ load(
     "fragment_menuconfig",
 )
 load("//build/kernel/oplus:oplus_modules.bzl", "get_oplus_ddk_modules_list")
+load("//soc-repo:configs/oplus_config.bzl", "get_oplus_vendor_dep")
 def signing_genrule(name, module, base_kernel, target_variant):
     native.genrule(
         name = name,
@@ -114,10 +115,9 @@ def _generate_ddk_target(
         # add oplus module deps
         for dep in module.deps:
             if dep.startswith("//vendor/oplus"):
-                # Format //vendor/oplus paths with target_variant
-                if ":" in dep:
-                    path, target_name = dep.split(":", 1)
-                    deps.append("{}:{}_{}".format(path, target_variant, target_name))
+                vendor_dep = get_oplus_vendor_dep(target_variant, dep)
+                if vendor_dep:
+                    deps.append(vendor_dep)
             elif module_names.get(dep):
                 deps.append(":{}".format(module_names.get(dep)))
         deps += module.lib_deps

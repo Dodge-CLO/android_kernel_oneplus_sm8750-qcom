@@ -110,6 +110,24 @@ _oplus_consolidate_configs = {
     },
 }
 
+# Where the OnePlus 13 tree keeps the modules that soc-repo depends on. Anything
+# not listed isn't built for sun.
+_sun_vendor_deps = {
+    "//vendor/oplus/kernel/boot:oplusboot": "//vendor/oplus/kernel/boot:oplusboot",
+    "//vendor/oplus/kernel/charger/bazel:oplus_chg_v2": "//vendor/oplus/kernel/charger:oplus_chg_v2",
+    "//vendor/oplus/kernel/multimedia/feedback/bazel:oplus_mm_kevent_fb": "//vendor/oplus/kernel/multimedia/feedback:oplus_mm_kevent_fb",
+    "//vendor/oplus/kernel/storage:ufs-oplus-dbg": "//vendor/oplus/kernel/storage/storage_feature_in_module/common/ufs_oplus_dbg:ufs-oplus-dbg",
+}
+
+def get_oplus_vendor_dep(target_variant, dep):
+    """Label of a //vendor/oplus module for the target, or None if it has none."""
+    if target_variant == "sun_perf":
+        return _sun_vendor_deps.get(dep)
+    if target_variant.startswith("sun"):
+        return None
+    path, _, target_name = dep.partition(":")
+    return "{}:{}_{}".format(path, target_variant, target_name)
+
 def get_oplus_perf_config(platform):
     """Get OPLUS perf config for the specified platform.
     

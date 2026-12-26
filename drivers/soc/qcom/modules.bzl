@@ -1584,7 +1584,10 @@ def register_modules(registry):
             "//vendor/oplus/kernel/multimedia/feedback/bazel:oplus_mm_kevent_fb",
         ],
         # Add for oplus config
-        copts = ["-DCONFIG_OPLUS_FEATURE_MM_FEEDBACK"],
+        copts = [
+            "-DCONFIG_OPLUS_FEATURE_MM_FEEDBACK",
+            "-DCONFIG_OPLUS_AUDIO_SWITCH_GLINK",
+        ],
     )
 
     registry.register(
