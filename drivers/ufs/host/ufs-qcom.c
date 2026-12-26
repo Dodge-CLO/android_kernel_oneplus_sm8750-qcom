@@ -735,9 +735,13 @@ static inline void ufs_qcom_ice_enable(struct ufs_qcom_host *host)
 	if (err) {
 		dev_warn(
 			host->hba->dev,
-			"ICE could not be enabled err=%d. Disabling inline encryption support.\n",
+			"ICE could not be enabled err=%d. Encrypted I/O will fail.\n",
 			err);
-		host->hba->caps &= ~UFSHCD_CAP_CRYPTO;
+		/*
+		 * Requests may already hold a keyslot, so keep the crypto
+		 * engine on: their slot isn't enabled and they get an error
+		 * instead of reaching the storage without encryption.
+		 */
 	}
 }
 

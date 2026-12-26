@@ -409,6 +409,10 @@ static int qcom_ice_program_wrapped_key(struct qcom_ice *ice, unsigned int slot,
 		dev_err_ratelimited(dev, "Got wrapped key when not using HWKM\n");
 		return -EINVAL;
 	}
+
+	/* Clear CFGE first so that a slot is unusable if anything below fails. */
+	qcom_ice_writel(ice, 0x0, QCOM_ICE_REG_CRYPTOCFG(slot));
+
 	if (!ice->hwkm_init_complete) {
 		dev_err_ratelimited(dev, "HWKM not yet initialized\n");
 		return -EINVAL;
@@ -421,9 +425,6 @@ static int qcom_ice_program_wrapped_key(struct qcom_ice *ice, unsigned int slot,
 			return err;
 	}
 #endif
-
-	/* Clear CFGE before programming the key. */
-	qcom_ice_writel(ice, 0x0, QCOM_ICE_REG_CRYPTOCFG(slot));
 
 	/* Call into TrustZone to program the wrapped key using HWKM. */
 	if (ice->hwkm_scm_v2)
