@@ -233,19 +233,28 @@ static int qcom_ice_wait_bist_status(struct qcom_ice *ice)
 		return err;
 	}
 
-	if (ice->use_hwkm &&
-	    qcom_ice_readl(ice, QCOM_ICE_REG_HWKM_TZ_KM_STATUS) !=
-	    (QCOM_ICE_HWKM_KT_CLEAR_DONE |
-	     QCOM_ICE_HWKM_BOOT_CMD_LIST0_DONE |
-	     QCOM_ICE_HWKM_BOOT_CMD_LIST1_DONE |
-	     QCOM_ICE_HWKM_CRYPTO_BIST_DONE_V2 |
-	     QCOM_ICE_HWKM_BIST_DONE_V2)) {
-		dev_err(ice->dev, "HWKM self-test error!\n");
-		/*
-		 * Too late to revoke use_hwkm here, as it was already
-		 * propagated up the stack into the crypto capabilities.
-		 */
+	if (!ice->use_hwkm)
+		return 0;
+
+	/*
+	 * It's too late to revoke use_hwkm on failure, as it was already
+	 * propagated up the stack into the crypto capabilities.  Leave
+	 * hwkm_init_complete unset instead so that no key gets programmed.
+	 */
+	err = readl_poll_timeout(ice->base + QCOM_ICE_REG_HWKM_TZ_KM_STATUS,
+				 regval,
+				 regval == (QCOM_ICE_HWKM_KT_CLEAR_DONE |
+					    QCOM_ICE_HWKM_BOOT_CMD_LIST0_DONE |
+					    QCOM_ICE_HWKM_BOOT_CMD_LIST1_DONE |
+					    QCOM_ICE_HWKM_CRYPTO_BIST_DONE_V2 |
+					    QCOM_ICE_HWKM_BIST_DONE_V2),
+				 50, 5000);
+	if (err) {
+		dev_err(ice->dev, "HWKM self-test error! status=0x%x\n", regval);
+		return err;
 	}
+
+	ice->hwkm_init_complete = true;
 	return 0;
 }
 
@@ -255,6 +264,8 @@ static void qcom_ice_hwkm_init(struct qcom_ice *ice)
 
 	if (!ice->use_hwkm)
 		return;
+
+	ice->hwkm_init_complete = false;
 
 	BUILD_BUG_ON(QCOM_ICE_HWKM_WRAPPED_KEY_SIZE >
 		     BLK_CRYPTO_MAX_HW_WRAPPED_KEY_SIZE);
@@ -285,7 +296,6 @@ static void qcom_ice_hwkm_init(struct qcom_ice *ice)
 	/* Clear the HWKM response FIFO. */
 	qcom_ice_writel(ice, QCOM_ICE_HWKM_RSP_FIFO_CLEAR_VAL,
 			QCOM_ICE_REG_HWKM_BANK0_BANKN_IRQ_STATUS);
-	ice->hwkm_init_complete = true;
 }
 
 int qcom_ice_enable(struct qcom_ice *ice)
@@ -485,12 +495,14 @@ EXPORT_SYMBOL_GPL(qcom_ice_program_key);
 
 int qcom_ice_evict_key(struct qcom_ice *ice, int slot)
 {
-	if (ice->hwkm_init_complete) {
-		slot = translate_hwkm_slot(ice, slot);
-		return qcom_scm_clear_ice_key(slot, 0);
-	} else {
+	if (!ice->use_hwkm)
+		return qcom_scm_ice_invalidate_key(slot);
+
+	/* The HWKM slave clears its key table on reset. */
+	if (!ice->hwkm_init_complete)
 		return 0;
-	}
+
+	return qcom_scm_clear_ice_key(translate_hwkm_slot(ice, slot), 0);
 }
 EXPORT_SYMBOL_GPL(qcom_ice_evict_key);
 

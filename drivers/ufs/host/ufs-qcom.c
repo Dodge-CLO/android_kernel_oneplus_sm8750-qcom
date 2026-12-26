@@ -802,20 +802,10 @@ static int ufs_qcom_ice_init(struct ufs_qcom_host *host)
 
 static inline int ufs_qcom_ice_resume(struct ufs_qcom_host *host)
 {
-	int err = 0;
-
 	if (host->hba->caps & UFSHCD_CAP_CRYPTO)
-		err = qcom_ice_resume(host->ice);
+		return qcom_ice_resume(host->ice);
 
-	if (err) {
-		dev_warn(
-			host->hba->dev,
-			"ICE could not be resumed err=%d. Disabling inline encryption support.\n",
-			err);
-		host->hba->caps &= ~UFSHCD_CAP_CRYPTO;
-	}
-
-	return err;
+	return 0;
 }
 
 static inline int ufs_qcom_ice_suspend(struct ufs_qcom_host *host)
@@ -2341,7 +2331,12 @@ static int ufs_qcom_resume(struct ufs_hba *hba, enum ufs_pm_op pm_op)
 	if (host->vccq_parent)
 		ufs_qcom_enable_vreg(hba->dev, host->vccq_parent);
 
-	ufs_qcom_ice_resume(host);
+	err = ufs_qcom_ice_resume(host);
+	if (err) {
+		dev_err(hba->dev, "%s: ICE resume failed, err=%d\n", __func__, err);
+		return err;
+	}
+
 	err = ufs_qcom_enable_lane_clks(host);
 	if (err)
 		return err;
