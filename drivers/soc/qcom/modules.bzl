@@ -1180,10 +1180,8 @@ def register_modules(registry):
             # do not sort
             "drivers/soc/qcom/qcom_wdt_core.c",
         ],
-        local_defines = ["CONFIG_OPLUS_FEATURE_QCOM_WATCHDOG_MODULE"],
         deps = [
             # do not sort
-            "//vendor/oplus/kernel/boot:oplus_bsp_dfr_qcom_enhance_watchdog",
             "drivers/soc/qcom/minidump",
             "drivers/soc/qcom/smem",
             "drivers/soc/qcom/debug_symbol",
