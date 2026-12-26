@@ -1176,6 +1176,7 @@ static void cpu_mpam_switch_task(void *unused, struct task_struct *prev,
 }
 
 int oplus_group_partid[2];
+void get_geas_group_partid(int *partid, int cnt);
 void get_geas_group_partid(int *partid, int cnt)
 {
 	if (cnt < 3)
