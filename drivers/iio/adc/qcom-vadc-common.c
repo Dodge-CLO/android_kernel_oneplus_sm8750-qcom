@@ -1741,7 +1741,8 @@ int qcom_adc5_hw_scale(enum vadc_scale_fn_type scaletype,
 	const struct u32_fract *prescale = &adc5_prescale_ratios[prescale_ratio];
 
 	if (!(scaletype >= SCALE_HW_CALIB_DEFAULT &&
-		scaletype < SCALE_HW_CALIB_INVALID)) {
+		scaletype < SCALE_HW_CALIB_INVALID) ||
+	    !scale_adc5_fn[scaletype].scale_fn) {
 		pr_err("Invalid scale type %d\n", scaletype);
 		return -EINVAL;
 	}
