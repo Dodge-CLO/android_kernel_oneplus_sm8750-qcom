@@ -120,7 +120,6 @@ static struct workqueue_struct *crash_report_workqueue = NULL;
 #define MAX_SSR_DEFAULT_REASON_LEN 16
 #define REMOTEPROC_MSS "remoteproc-mss"
 extern bool SKIP_GENERATE_RAMDUMP;
-extern void mdmreason_set(char *buf);
 unsigned int get_bkdr_hash(char *str, unsigned int len);
 void subsystem_schedule_crash_uevent_work(struct device *dev, const char *device_name, char *reason);
 static void __adsp_send_uevent(struct device *dev, char *reason);
@@ -709,7 +708,6 @@ static irqreturn_t q6v5_wdog_interrupt(int irq, void *data)
 		dev_err(q6v5->dev, "%s subsystem failure reason: %s.\n", name, reason);
 		//Add for customized subsystem ramdump to skip generate dump cause by SAU
 		if (strstr(name, REMOTEPROC_MSS)) {
-			mdmreason_set(reason);
 			dev_err(q6v5->dev, "debug modem subsystem failure reason: %s.\n", reason);
 			if (strstr(reason, "OPLUS_MODEM_NO_RAMDUMP_EXPECTED") || strstr(reason, "oplusmsg:go_to_error_fatal")) {
 				dev_err(q6v5->dev, "%s will subsys reset", __func__);
@@ -834,7 +832,6 @@ static irqreturn_t q6v5_fatal_interrupt(int irq, void *data)
 		dev_err(q6v5->dev, "%s subsystem failure reason: %s.\n", name, reason);
 		//Add for customized subsystem ramdump to skip generate dump cause by SAU
 		if (strstr(name, REMOTEPROC_MSS)) {
-			mdmreason_set(reason);
 			dev_err(q6v5->dev, "debug modem subsystem failure reason: %s.\n", reason);
 			if (strstr(reason, "OPLUS_MODEM_NO_RAMDUMP_EXPECTED") || strstr(reason, "oplusmsg:go_to_error_fatal")) {
 				dev_err(q6v5->dev, "%s will subsys reset", __func__);
