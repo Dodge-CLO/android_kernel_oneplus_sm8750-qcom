@@ -125,6 +125,12 @@
 
 #define EXTRA_INP_SS_DISABLE	BIT(5)
 
+#ifdef OPLUS_FEATURE_CHG_BASIC
+#define USB3_PRI_LINK_REGS_LLUCTL(n)	(0xd024 + ((n) * 0x80))
+#define FORCE_GEN1_MASK			BIT(10)
+#define OPLUS_DR_SWAP_IGNORE_MS		100
+#endif
+
 /* QSCRATCH_GENERAL_CFG register bit offset */
 #define PIPE_UTMI_CLK_SEL	BIT(0)
 #define PIPE3_PHYSTATUS_SW	BIT(3)
@@ -661,6 +667,9 @@ struct dwc3_msm {
 	int			pd_count;
 	struct device		**pd_devs;
 	bool			qos_enabled;
+#ifdef OPLUS_FEATURE_CHG_BASIC
+	ktime_t			oplus_connect_time;
+#endif
 };
 
 #define USB_HSPHY_3P3_VOL_MIN		3050000 /* uV */
@@ -5482,6 +5491,19 @@ static int dwc3_msm_set_role(struct dwc3_msm *mdwc, enum usb_role role)
 static int dwc3_msm_usb_role_switch_set_role(struct usb_role_switch *sw, enum usb_role role)
 {
 	struct dwc3_msm *mdwc = usb_role_switch_get_drvdata(sw);
+#ifdef OPLUS_FEATURE_CHG_BASIC
+	enum usb_role cur_role = dwc3_msm_get_role(mdwc);
+
+	if (cur_role == USB_ROLE_NONE && role != USB_ROLE_NONE) {
+		mdwc->oplus_connect_time = ktime_get();
+	} else if (cur_role != role && role != USB_ROLE_NONE &&
+		   ktime_ms_delta(ktime_get(), mdwc->oplus_connect_time) <= OPLUS_DR_SWAP_IGNORE_MS) {
+		dev_err(mdwc->dev, "cur_role:%s new_role:%s, ignore the dr swap within %dms\n",
+			dwc3_msm_usb_role_string(cur_role), dwc3_msm_usb_role_string(role),
+			OPLUS_DR_SWAP_IGNORE_MS);
+		return 0;
+	}
+#endif
 
 	return dwc3_msm_set_role(mdwc, role);
 }
@@ -7498,6 +7520,14 @@ static int dwc3_otg_start_host(struct dwc3_msm *mdwc, int on)
 
 		dwc3_msm_write_reg_field(mdwc->base, DWC3_GUSB3PIPECTL(0),
 				DWC3_GUSB3PIPECTL_SUSPHY, 1);
+
+#ifdef OPLUS_FEATURE_CHG_BASIC
+		/* disable host gen2 */
+		if (mdwc->max_hw_supp_speed < USB_SPEED_SUPER_PLUS &&
+		    (dwc3_msm_get_usbphy_flags(mdwc->ss_phy) & PHY_HOST_MODE))
+			dwc3_msm_write_reg_field(mdwc->base, USB3_PRI_LINK_REGS_LLUCTL(0),
+					FORCE_GEN1_MASK, 1);
+#endif
 
 		/* Reduce the U3 exit handshake timer from 8us to approximately
 		 * 300ns to avoid lfps handshake interoperability issues
