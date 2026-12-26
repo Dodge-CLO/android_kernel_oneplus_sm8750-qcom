@@ -155,8 +155,6 @@ COPY_FILES = [
     "net/mac80211/mesh_plink.c",
     "net/mac80211/mesh_ps.c",
     "net/mac80211/mesh_sync.c",
-    "net/mac80211/michael.c",
-    "net/mac80211/michael.h",
     "net/mac80211/mlme.c",
     "net/mac80211/ocb.c",
     "net/mac80211/offchannel.c",

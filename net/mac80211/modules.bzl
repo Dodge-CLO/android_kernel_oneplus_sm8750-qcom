@@ -41,8 +41,6 @@ def register_modules(registry):
             "net/mac80211/link.c",
             "net/mac80211/main.c",
             "net/mac80211/mesh.h",
-            "net/mac80211/michael.c",
-            "net/mac80211/michael.h",
             "net/mac80211/mlme.c",
             "net/mac80211/ocb.c",
             "net/mac80211/offchannel.c",
