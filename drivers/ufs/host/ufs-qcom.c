@@ -4863,7 +4863,6 @@ static int ufs_qcom_init(struct ufs_hba *hba)
 
 	//#ifdef CONFIG_OPLUS_UFS_DRIVER
 	ufs_init_oplus_dbg(hba);
-        ufs_iostack_init(&host->iostack_work);
 	//#endif
 	return 0;
 

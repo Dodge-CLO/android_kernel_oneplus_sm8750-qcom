@@ -29,6 +29,7 @@ def register_modules(registry):
             "drivers/ufs/host/ufs-qcom.c",
             "drivers/ufs/host/ufs-qcom.h",
         ],
+        local_defines = ["CONFIG_OPLUS_QCOM_UFS_DRIVER=1"],
         deps = [
             # do not sort
             "drivers/ufs/host/ufshcd-crypto-qti",
