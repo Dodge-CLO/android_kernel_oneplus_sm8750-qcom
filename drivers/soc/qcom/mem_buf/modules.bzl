@@ -35,6 +35,7 @@ def register_modules(registry):
             "drivers/virt/gunyah/gh_dbl",
             "arch/arm64/gunyah/gh_arm_drv",
             "drivers/virt/gunyah/gh_rm_heap_manager",
+            "drivers/virt/gunyah/gunyah_loader",
         ],
     )
 
