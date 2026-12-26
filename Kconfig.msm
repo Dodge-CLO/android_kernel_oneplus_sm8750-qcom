@@ -139,7 +139,6 @@ source "$(KCONFIG_EXT_PREFIX)drivers/block/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)Kconfig.qtvm"
 
 #ifdef OPLUS_FEATURE_CHG_BASIC
-source "$(KCONFIG_EXT_PREFIX)drivers/power/oplus/Kconfig"
 #endif
 source "$(KCONFIG_EXT_PREFIX)Kconfig.oplus"
 source "$(KCONFIG_EXT_PREFIX)drivers/block/zram/Kconfig"
