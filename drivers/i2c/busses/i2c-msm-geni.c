@@ -3121,6 +3121,7 @@ static int geni_i2c_xfer(struct i2c_adapter *adap, struct i2c_msg msgs[],
 	if (gi2c->i2c_reset_processing) {
 		I2C_LOG_ERR(gi2c->ipcl, true, gi2c->dev,
 			"IO lines in bad state, reset processing need return\n");
+		atomic_set(&gi2c->is_xfer_in_progress, 0);
 		return -ENXIO;
 	}
 #endif /* OPLUS_FEATURE_CHG_BASIC */
@@ -3572,20 +3573,6 @@ static int geni_i2c_probe(struct platform_device *pdev)
 		pm_runtime_use_autosuspend(gi2c->dev);
 	}
 #endif
-	pm_runtime_enable(gi2c->dev);
-	ret = i2c_add_adapter(&gi2c->adap);
-	if (ret) {
-		dev_err(gi2c->dev, "Add adapter failed, ret=%d\n", ret);
-		return ret;
-	}
-
-	device_create_file(gi2c->dev, &dev_attr_capture_kpi);
-	atomic_set(&gi2c->is_xfer_in_progress, 0);
-	if (gi2c->i2c_test_dev) {
-		/* configure Test bus to dump test bus later, only once */
-		test_bus_enable_per_qupv3(gi2c->wrapper_dev, gi2c->ipcl);
-	}
-
 #ifdef OPLUS_FEATURE_CHG_BASIC
 	gi2c->geni_pinctrl = devm_pinctrl_get(&pdev->dev);
 	if (IS_ERR_OR_NULL(gi2c->geni_pinctrl)) {
@@ -3616,6 +3603,20 @@ static int geni_i2c_probe(struct platform_device *pdev)
 	gi2c->i2c_reset_processing = false;
 	gi2c->err_count_for_reset = 0;
 #endif
+
+	pm_runtime_enable(gi2c->dev);
+	ret = i2c_add_adapter(&gi2c->adap);
+	if (ret) {
+		dev_err(gi2c->dev, "Add adapter failed, ret=%d\n", ret);
+		return ret;
+	}
+
+	device_create_file(gi2c->dev, &dev_attr_capture_kpi);
+	atomic_set(&gi2c->is_xfer_in_progress, 0);
+	if (gi2c->i2c_test_dev) {
+		/* configure Test bus to dump test bus later, only once */
+		test_bus_enable_per_qupv3(gi2c->wrapper_dev, gi2c->ipcl);
+	}
 
 	pr_info("boot_kpi: M - DRIVER GENI_I2C_%d Ready\n", gi2c->adap.nr);
 	dev_info(gi2c->dev, "I2C probed\n");
@@ -3656,6 +3657,9 @@ static void geni_i2c_remove(struct platform_device *pdev)
 	pm_runtime_set_suspended(gi2c->dev);
 	pm_runtime_disable(gi2c->dev);
 	i2c_del_adapter(&gi2c->adap);
+#ifdef OPLUS_FEATURE_CHG_BASIC
+	cancel_delayed_work_sync(&gi2c->i2c_gpio_reset_work);
+#endif
 
 	for (i = 0; i < arr_idx; i++)
 		gi2c_dev_dbg[i] = NULL;
