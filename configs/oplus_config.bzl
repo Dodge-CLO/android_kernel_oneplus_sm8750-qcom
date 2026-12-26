@@ -119,6 +119,12 @@ _sun_vendor_deps = {
     "//vendor/oplus/kernel/storage:ufs-oplus-dbg": "//vendor/oplus/kernel/storage/storage_feature_in_module/common/ufs_oplus_dbg:ufs-oplus-dbg",
 }
 
+def get_oplus_vendor_headers(target_variant):
+    """Headers that come with the //vendor/oplus modules of the target."""
+    if target_variant == "sun_perf":
+        return ["//vendor/oplus/kernel/oplus_kernel_headers"]
+    return []
+
 def get_oplus_vendor_dep(target_variant, dep):
     """Label of a //vendor/oplus module for the target, or None if it has none."""
     if target_variant == "sun_perf":
