@@ -94,6 +94,11 @@ msm_qmp.ko
 ufshcd-crypto-qti.ko
 tmecom-intf.ko
 qcom_ice.ko
+oplusboot.ko
+buildvariant.ko
+oplus_bsp_boot_projectinfo.ko
+device_info.ko
+ufs-oplus-dbg.ko
 ufs-qcom.ko
 gh_arm_drv.ko
 gh_dbl.ko
