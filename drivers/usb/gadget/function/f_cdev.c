@@ -1707,11 +1707,9 @@ static struct f_cdev *f_cdev_alloc(char *func_name, int portno)
 		}
 	}
 
-	ret = ida_alloc_max(&chardev_ida, 0, GFP_KERNEL);
-	if (ret >= NUM_INSTANCE) {
-		ida_free(&chardev_ida, ret);
+	ret = ida_alloc_max(&chardev_ida, NUM_INSTANCE - 1, GFP_KERNEL);
+	if (ret < 0) {
 		mutex_unlock(&chardev_ida_lock);
-		ret = -ENODEV;
 		goto err_get_ida;
 	}
 
