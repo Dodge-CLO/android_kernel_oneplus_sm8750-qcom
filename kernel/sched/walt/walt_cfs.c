@@ -1785,6 +1785,10 @@ static void walt_cfs_check_preempt_wakeup_fair(void *unused, struct rq *rq, stru
 	if (walt_quiet_state)
 		return;
 
+	/* Runtime belongs to the executing task, preemption to its donor. */
+	if (rq->donor != c)
+		return;
+
 	get_entry_instr(CHECK_PREEMPT_WAKEUP_FAIR);
 	p_is_mvp = !list_empty(&wts_p->mvp_list) && wts_p->mvp_list.next;
 	curr_is_mvp = !list_empty(&wts_c->mvp_list) && wts_c->mvp_list.next;
@@ -1830,14 +1834,17 @@ preempt:
 	update_instruction_data(CHECK_PREEMPT_WAKEUP_FAIR);
 }
 
-#ifdef CONFIG_FAIR_GROUP_SCHED
-/* Walk up scheduling entities hierarchy */
-#define for_each_sched_entity(se) \
-		for (; se; se = se->parent)
-#else	/* !CONFIG_FAIR_GROUP_SCHED */
-#define for_each_sched_entity(se) \
-		for (; se; se = NULL)
+static bool walt_mvp_pickable(struct rq *rq, struct task_struct *p)
+{
+	if (p->sched_class != &fair_sched_class || task_rq(p) != rq ||
+	    !task_on_rq_queued(p) || !p->se.on_rq || p->se.sched_delayed)
+		return false;
+#ifdef CONFIG_CFS_BANDWIDTH
+	if (p->throttled)
+		return false;
 #endif
+	return !task_on_cpu(rq, p) || task_current(rq, p);
+}
 
 static void walt_cfs_replace_next_task_fair(void *unused, struct rq *rq, struct task_struct **p,
 					    struct task_struct *prev)
@@ -1871,10 +1878,15 @@ static void walt_cfs_replace_next_task_fair(void *unused, struct rq *rq, struct 
 		goto out;
 	}
 
-	/* Return the first task from MVP queue */
-	wts = list_first_entry(&wrq->mvp_tasks, struct walt_task_struct, mvp_list);
-	mvp = wts_to_ts(wts);
+	/* A delayed dequeue can leave the task on the MVP list. */
+	list_for_each_entry(wts, &wrq->mvp_tasks, mvp_list) {
+		mvp = wts_to_ts(wts);
+		if (walt_mvp_pickable(rq, mvp))
+			goto picked;
+	}
+	goto out;
 
+picked:
 	*p = mvp;
 
 	/* Mark arrival of MVP task */
