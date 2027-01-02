@@ -598,16 +598,24 @@ static int mem_event_callback(struct notifier_block *self,
 	return NOTIFY_OK;
 }
 
+/* ARM64 has no HIGHMEM. In 7.3 mm/mm_init.c:set_high_memory() records
+ * phys_to_virt(memblock_end_of_DRAM() - 1) + 1 before hotplug starts.
+ */
+static phys_addr_t qcom_boot_dram_end(void)
+{
+	return virt_to_phys((char *)high_memory - 1) + 1;
+}
+
 static int mem_online_remaining_blocks(void)
 {
-	unsigned long memblock_end_pfn = __phys_to_pfn(memblock_end_of_DRAM());
+	unsigned long memblock_end_pfn = __phys_to_pfn(qcom_boot_dram_end());
 	unsigned long ram_end_pfn = __phys_to_pfn(bootmem_dram_end_addr - 1);
 	unsigned long block_size, memblock, pfn;
 	unsigned int nid, delta;
 	phys_addr_t phys_addr;
 	int fail = 0;
 
-	phys_addr = memblock_end_of_DRAM();
+	phys_addr = qcom_boot_dram_end();
 	pr_debug("mem-offline: memblock_end_of_DRAM 0x%pa\n", &phys_addr);
 
 	block_size = memory_block_size_bytes();
@@ -616,13 +624,13 @@ static int mem_online_remaining_blocks(void)
 	start_section_nr = pfn_to_section_nr(memblock_end_pfn);
 	end_section_nr = pfn_to_section_nr(ram_end_pfn);
 
-	if (memblock_end_of_DRAM() >= bootmem_dram_end_addr) {
+	if (qcom_boot_dram_end() >= bootmem_dram_end_addr) {
 		pr_info("mem-offline: System booted with no zone movable memory blocks. Cannot perform memory offlining\n");
 		return -EINVAL;
 	}
 
-	if (memblock_end_of_DRAM() % block_size) {
-		delta = block_size - (memblock_end_of_DRAM() % block_size);
+	if (qcom_boot_dram_end() % block_size) {
+		delta = block_size - (qcom_boot_dram_end() % block_size);
 		pr_err("mem-offline: !!ERROR!! memblock end of dram address is not aligned to memory block size!\n");
 		pr_err("mem-offline: memory%lu could be partially available. %ukB of memory will be missing from RAM!\n",
 				start_section_nr, delta / SZ_1K);
@@ -1670,7 +1678,7 @@ static int update_dram_end_address_and_movable_bitmap(phys_addr_t *bootmem_dram_
 	pos = prop->value;
 
 	section_size = MIN_MEMORY_BLOCK_SIZE;
-	movable_start = memblock_end_of_DRAM();
+	movable_start = qcom_boot_dram_end();
 
 	while (num_entries--) {
 		base = of_read_number(pos, nr_address_cells);

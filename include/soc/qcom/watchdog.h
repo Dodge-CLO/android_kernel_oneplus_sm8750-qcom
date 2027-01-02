@@ -98,6 +98,10 @@ struct qcom_wdt_ops {
  *	Disabled by default on boot.
  */
 struct msm_watchdog_data {
+#ifdef CONFIG_QCOM_IRQ_STAT
+	unsigned int *irq_snapshot;
+	unsigned int irq_snapshot_size;
+#endif
 	void __iomem *base;
 	struct device *dev;
 	struct qcom_wdt_ops *ops;

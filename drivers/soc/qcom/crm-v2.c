@@ -30,7 +30,6 @@
 #define CREATE_TRACE_POINTS
 #include "trace-crm.h"
 
-#define field_get(_mask, _reg) (((_reg) & (_mask)) >> (ffs(_mask) - 1))
 
 #define CRM_DRV_IPC_LOG_SIZE		2
 #define MAX_NAME_LENGTH			20

@@ -65,23 +65,24 @@ static void qcom_wdt_dump_cpu_alive_mask(struct msm_watchdog_data *wdog_dd)
 #ifdef CONFIG_QCOM_IRQ_STAT
 static void record_irq_count(void)
 {
-	int irq, ipi_nr;
+	int irq;
 	unsigned int count;
 	struct irq_desc *desc;
 
-	ipi_nr = nr_ipi_get();
+	if (!wdog_data->irq_snapshot)
+		return;
 
 	rcu_read_lock();
 	for_each_irq_nr(irq) {
-		if (irq <= ipi_nr)
-			continue;
+		if (irq >= wdog_data->irq_snapshot_size)
+			break;
 
 		desc = irq_to_desc(irq);
-		if (!desc)
+		if (!desc || (desc->irq_data.chip && desc->irq_data.chip->ipi_send_mask))
 			continue;
 
 		count = kstat_irqs_usr(irq);
-		desc->android_vendor_data1 = count;
+		WRITE_ONCE(wdog_data->irq_snapshot[irq], count);
 	}
 	rcu_read_unlock();
 }
@@ -94,27 +95,28 @@ struct irq_info {
 
 static void compute_irq_count(void)
 {
-	int i, irq, ipi_nr;
+	int i, irq;
 	unsigned int count, diff;
 	struct irq_desc *desc;
 	unsigned long time_diff;
-	struct irq_info irq_info_list[NR_TOP_HITTERS];
+	struct irq_info irq_info_list[NR_TOP_HITTERS] = {};
 	unsigned int list_min_cnt = 0, list_min_pos = 0;
 
-	ipi_nr = nr_ipi_get();
+	if (!wdog_data->irq_snapshot)
+		return;
 	time_diff = (sched_clock() - wdog_data->last_pet) / 1000000;
 
 	rcu_read_lock();
 	for_each_irq_nr(irq) {
-		if (irq <= ipi_nr)
-			continue;
+		if (irq >= wdog_data->irq_snapshot_size)
+			break;
 
 		desc = irq_to_desc(irq);
-		if (!desc)
+		if (!desc || (desc->irq_data.chip && desc->irq_data.chip->ipi_send_mask))
 			continue;
 
 		count = kstat_irqs_usr(irq);
-		diff = count - desc->android_vendor_data1;
+		diff = count - READ_ONCE(wdog_data->irq_snapshot[irq]);
 
 		if (diff > list_min_cnt) {
 			irq_info_list[list_min_pos].count = diff;
@@ -131,7 +133,6 @@ static void compute_irq_count(void)
 			}
 		}
 	}
-	rcu_read_unlock();
 
 	pr_emerg("Top irqs in last %lu ms:\n", time_diff);
 	for (i = 0; i < NR_TOP_HITTERS; i++) {
@@ -147,6 +148,7 @@ static void compute_irq_count(void)
 				count);
 		}
 	}
+	rcu_read_unlock();
 }
 #else
 static void record_irq_count(void) { }
@@ -941,6 +943,13 @@ int qcom_wdt_register(struct platform_device *pdev,
 		return -EINVAL;
 	}
 
+#ifdef CONFIG_QCOM_IRQ_STAT
+	wdog_dd->irq_snapshot_size = irq_get_nr_irqs();
+	wdog_dd->irq_snapshot = devm_kcalloc(&pdev->dev, wdog_dd->irq_snapshot_size,
+					     sizeof(*wdog_dd->irq_snapshot), GFP_KERNEL);
+	if (!wdog_dd->irq_snapshot)
+		dev_warn(&pdev->dev, "Watchdog IRQ statistics unavailable\n");
+#endif
 	qcom_wdt_dt_to_pdata(pdev, wdog_dd);
 	wdog_data = wdog_dd;
 	wdog_dd->dev = &pdev->dev;

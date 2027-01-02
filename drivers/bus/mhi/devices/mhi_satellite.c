@@ -15,6 +15,7 @@
 #include <linux/types.h>
 #include <linux/uaccess.h>
 #include <linux/wait.h>
+#include <linux/mod_devicetable.h>
 #include <linux/mhi.h>
 #include <linux/mhi_misc.h>
 

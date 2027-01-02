@@ -1478,12 +1478,14 @@ static enum drm_mode_status lt9611uxc_connector_mode_valid(
 }
 
 /* bridge funcs */
-static void lt9611uxc_bridge_enable(struct drm_bridge *bridge)
+static void lt9611uxc_bridge_enable(struct drm_bridge *bridge,
+					struct drm_atomic_commit *state)
 {
 	pr_debug("bridge enable\n");
 }
 
-static void lt9611uxc_bridge_disable(struct drm_bridge *bridge)
+static void lt9611uxc_bridge_disable(struct drm_bridge *bridge,
+					struct drm_atomic_commit *state)
 {
 	pr_debug("bridge disable\n");
 }
@@ -1598,7 +1600,8 @@ err_dsi_device:
 	return ret;
 }
 
-static void lt9611uxc_bridge_pre_enable(struct drm_bridge *bridge)
+static void lt9611uxc_bridge_pre_enable(struct drm_bridge *bridge,
+					struct drm_atomic_commit *state)
 {
 	struct lt9611uxc *pdata = bridge_to_lt9611(bridge);
 
@@ -1617,19 +1620,23 @@ static bool lt9611uxc_bridge_mode_fixup(struct drm_bridge *bridge,
 	return true;
 }
 
-static void lt9611uxc_bridge_post_disable(struct drm_bridge *bridge)
+static void lt9611uxc_bridge_post_disable(struct drm_bridge *bridge,
+					struct drm_atomic_commit *state)
 {
 	pr_debug("bridge post_disable\n");
 
 }
 
 static const struct drm_bridge_funcs lt9611uxc_bridge_funcs = {
+	.atomic_create_state = drm_atomic_helper_bridge_create_state,
+	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
+	.atomic_duplicate_state = drm_atomic_helper_bridge_duplicate_state,
 	.attach = lt9611uxc_bridge_attach,
 	.mode_fixup   = lt9611uxc_bridge_mode_fixup,
-	.pre_enable   = lt9611uxc_bridge_pre_enable,
-	.enable = lt9611uxc_bridge_enable,
-	.disable = lt9611uxc_bridge_disable,
-	.post_disable = lt9611uxc_bridge_post_disable,
+	.atomic_pre_enable   = lt9611uxc_bridge_pre_enable,
+	.atomic_enable = lt9611uxc_bridge_enable,
+	.atomic_disable = lt9611uxc_bridge_disable,
+	.atomic_post_disable = lt9611uxc_bridge_post_disable,
 	.mode_set = lt9611uxc_bridge_mode_set,
 };
 

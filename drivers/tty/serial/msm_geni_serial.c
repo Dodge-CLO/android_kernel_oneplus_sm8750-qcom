@@ -53,15 +53,10 @@ static bool con_enabled = IS_ENABLED(CONFIG_SERIAL_MSM_GENI_CONSOLE_DEFAULT_ENAB
 #define SE_UART_IO3_VAL			(0x248)
 #define SE_UART_TX_TRANS_CFG		(0x25C)
 #define M_IRQ_ENABLE			(0x614)
-#define M_CMD_ERR_STATUS		(0x624)
-#define M_FW_ERR_STATUS			(0x628)
 #define M_GP_LENGTH			(0x910)
 #define S_GP_LENGTH			(0x914)
-#define SE_DMA_DEBUG_REG0		(0xE40)
-#define SE_DMA_IF_EN			(0x004)
+#define MSM_UART_DMA_IF_EN			(0x004)
 #define SE_GENI_GENERAL_CFG		(0x10)
-#define SE_DMA_TX_MAX_BURST		(0xC5C)
-#define SE_DMA_RX_MAX_BURST		(0xD5C)
 
 /* SE_UART_LOOPBACK_CFG */
 #define NO_LOOPBACK		(0)
@@ -677,7 +672,7 @@ static void geni_se_dump_dbg_regs(struct uart_port *uport)
 	dma_rx_ptr_h = geni_read_reg(base, SE_DMA_RX_PTR_H);
 	dma_rx_attr = geni_read_reg(base, SE_DMA_RX_ATTR);
 	dma_rx_max_burst_size = geni_read_reg(base, SE_DMA_RX_MAX_BURST);
-	dma_if_en = geni_read_reg(base, SE_DMA_IF_EN);
+	dma_if_en = geni_read_reg(base, MSM_UART_DMA_IF_EN);
 	geni_clk_ctrl_ro = geni_read_reg(base, GENI_CLK_CTRL_RO);
 	fifo_if_disable_ro = geni_read_reg(base, GENI_IF_DISABLE_RO);
 
@@ -5653,7 +5648,7 @@ static int msm_geni_serial_get_irq_pinctrl(struct platform_device *pdev,
 		irq_set_status_flags(dev_port->wakeup_irq, IRQ_NOAUTOEN);
 		ret = devm_request_irq(uport->dev, dev_port->wakeup_irq,
 					msm_geni_wakeup_isr,
-					IRQF_TRIGGER_FALLING | IRQF_ONESHOT,
+					IRQF_TRIGGER_FALLING,
 					"hs_uart_wakeup", uport);
 		if (unlikely(ret)) {
 			dev_err(uport->dev, "%s:Failed to get WakeIRQ ret%d\n",

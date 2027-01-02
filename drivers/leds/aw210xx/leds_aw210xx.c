@@ -1992,7 +1992,7 @@ static void aw210xx_abnormal_check_kick(struct aw210xx *aw)
 	if (aw210xx_in_abnormal_check_work(g))
 		return;
 
-	mod_delayed_work(system_wq, &g->abnormal_reset_check_work,
+	mod_delayed_work(system_percpu_wq, &g->abnormal_reset_check_work,
 			msecs_to_jiffies(g->check_period));
 }
 

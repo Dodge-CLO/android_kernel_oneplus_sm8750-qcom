@@ -245,11 +245,11 @@ void subsystem_schedule_crash_uevent_work(struct device *dev, const char *device
 	INIT_WORK(&(crash_report_wk->work), subsystem_send_uevent);
 	crash_report_wk->crash_dev = dev;
 	//strlcpy((char*)&crash_report_wk->device_name, device_name, sizeof(crash_report_wk->device_name));
-	strncpy((char*)&crash_report_wk->device_name, device_name, (sizeof(crash_report_wk->device_name) - 1));
+	strscpy_pad(crash_report_wk->device_name, device_name);
 	crash_report_wk->device_name[sizeof(crash_report_wk->device_name) - 1] = 0;
 	if (reason) {
 		//strlcpy((char*)&crash_report_wk->crash_reason, reason, sizeof(crash_report_wk->crash_reason));
-		strncpy((char*)&crash_report_wk->crash_reason, reason, (sizeof(crash_report_wk->crash_reason) - 1));
+		strscpy_pad(crash_report_wk->crash_reason, reason);
 		crash_report_wk->crash_reason[sizeof(crash_report_wk->crash_reason) - 1] = 0;
 	}
 
@@ -393,14 +393,14 @@ static void qcom_q6v5_crash_handler_work(struct work_struct *work)
 		if (msg != NULL) {
 			memset(reason, 0, sizeof(reason));
 			//strlcpy(reason, msg, min(len, (size_t)(MAX_MODEM_SSR_REASON_LEN -1)));
-			strncpy(reason, msg, min(len, (size_t)(MAX_MODEM_SSR_REASON_LEN -1)) -1);
+			strscpy(reason, msg, min(len, (size_t)(MAX_MODEM_SSR_REASON_LEN -1)));
 			reason[min(len, (size_t)(MAX_MODEM_SSR_REASON_LEN -1)) -1] = 0;
 			dev_err(q6v5->dev, "remoteproc crashed reason: %s\n", reason);
 		} else {
 			dev_err(q6v5->dev, "Can not get crash reason from smem");
 			memset(reason, 0, sizeof(reason));
 			//strlcpy(reason, default_msg, MAX_SSR_DEFAULT_REASON_LEN);
-			strncpy(reason, default_msg, MAX_SSR_DEFAULT_REASON_LEN);
+			strscpy(reason, default_msg, MAX_SSR_DEFAULT_REASON_LEN);
 			reason[MAX_SSR_DEFAULT_REASON_LEN - 1] = 0;
 		}
 		panic("Panicking, remoteproc %s crashed reason: %s\n", q6v5->rproc->name, reason);
@@ -703,7 +703,7 @@ static irqreturn_t q6v5_wdog_interrupt(int irq, void *data)
 #ifdef OPLUS_FEATURE_MODEM_MINIDUMP
 	if (!IS_ERR(msg) && len > 0 && msg[0]) {
 		//strlcpy(reason, msg, min(len, (size_t)(MAX_MODEM_SSR_REASON_LEN -1)));
-		strncpy(reason, msg, min(len, (size_t)(MAX_MODEM_SSR_REASON_LEN -1)) -1);
+		strscpy(reason, msg, min(len, (size_t)(MAX_MODEM_SSR_REASON_LEN -1)));
 		reason[min(len, (size_t)(MAX_MODEM_SSR_REASON_LEN -1)) -1] = 0;
 		dev_err(q6v5->dev, "%s subsystem failure reason: %s.\n", name, reason);
 		//Add for customized subsystem ramdump to skip generate dump cause by SAU
@@ -827,7 +827,7 @@ static irqreturn_t q6v5_fatal_interrupt(int irq, void *data)
 #ifdef OPLUS_FEATURE_MODEM_MINIDUMP
 	if (!IS_ERR(msg) && len > 0 && msg[0]) {
 		//strlcpy(reason, msg, min(len, (size_t)(MAX_MODEM_SSR_REASON_LEN -1)));
-		strncpy(reason, msg, min(len, (size_t)(MAX_MODEM_SSR_REASON_LEN -1)) -1);
+		strscpy(reason, msg, min(len, (size_t)(MAX_MODEM_SSR_REASON_LEN -1)));
 		reason[min(len, (size_t)(MAX_MODEM_SSR_REASON_LEN -1)) -1] = 0;
 		dev_err(q6v5->dev, "%s subsystem failure reason: %s.\n", name, reason);
 		//Add for customized subsystem ramdump to skip generate dump cause by SAU
