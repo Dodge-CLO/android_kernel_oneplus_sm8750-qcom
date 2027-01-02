@@ -729,7 +729,7 @@ static void android_rvh_gh_before_vm_release(void *unused, u16 vmid,
 	ghd_rm_vm_stop(vmid, GH_VM_STOP_SHUTDOWN, 0);
 
 	if (is_vm_supports_sdei(vmid))
-		mod_delayed_work(system_wq, &vm->vm_stop_work,
+		mod_delayed_work(system_percpu_wq, &vm->vm_stop_work,
 				 msecs_to_jiffies(20000));
 
 unlock:

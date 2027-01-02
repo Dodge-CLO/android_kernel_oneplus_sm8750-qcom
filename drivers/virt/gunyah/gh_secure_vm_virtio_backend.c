@@ -213,7 +213,7 @@ static int vb_dev_irqfd_wakeup(wait_queue_entry_t *wait, unsigned int mode,
 	}
 
 	if (flags & EPOLLHUP)
-		queue_work(system_wq, &irq->shutdown_work);
+		queue_work(system_percpu_wq, &irq->shutdown_work);
 
 	return 0;
 }
