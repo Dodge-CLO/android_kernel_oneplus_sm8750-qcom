@@ -454,7 +454,7 @@ static irqreturn_t msm_mpm_irq(int irq, void *dev_id)
 }
 
 #ifdef CONFIG_DEEPSLEEP
-static int mpm_suspend(void)
+static int mpm_suspend(void *data)
 {
 	int i;
 	unsigned int reg;
@@ -476,7 +476,7 @@ static int mpm_suspend(void)
 	return 0;
 }
 
-static void mpm_resume(void)
+static void mpm_resume(void *data)
 {
 	int i;
 	unsigned int reg;
@@ -496,9 +496,13 @@ static void mpm_resume(void)
 	}
 }
 
-static struct syscore_ops mpm_syscore_ops = {
+static const struct syscore_ops mpm_syscore_ops = {
 	.suspend = mpm_suspend,
 	.resume = mpm_resume,
+};
+
+static struct syscore mpm_syscore = {
+	.ops = &mpm_syscore_ops,
 };
 #endif
 
@@ -564,7 +568,7 @@ static int msm_mpm_init(struct device_node *node)
 	}
 
 #ifdef CONFIG_DEEPSLEEP
-	register_syscore_ops(&mpm_syscore_ops);
+	register_syscore(&mpm_syscore);
 #endif
 
 	return 0;
@@ -689,7 +693,7 @@ static int msm_mpm_irqchip_init(struct device_node *node,
 
 	msm_mpm_dev_data.domain = irq_domain_create_hierarchy(
 			parent_domain, IRQ_DOMAIN_FLAG_QCOM_MPM_WAKEUP,
-			256, of_node_to_fwnode(node),
+			256, of_fwnode_handle(node),
 			&msm_mpm_chip_domain_ops, (void *)id->data);
 
 	if (!msm_mpm_dev_data.domain)
