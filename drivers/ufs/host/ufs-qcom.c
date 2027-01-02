@@ -24,6 +24,7 @@
 #include <linux/cpu.h>
 #include <linux/blk-mq.h>
 #include <linux/blk_types.h>
+#include <scsi/scsi_cmnd.h>
 #include <linux/kobject.h>
 #include <linux/thermal.h>
 #include <linux/cpufreq.h>
@@ -3527,15 +3528,6 @@ static void ufs_qcom_save_host_ptr(struct ufs_hba *hba)
 		dev_err(hba->dev, "invalid host index %d\n", id);
 }
 
-static int tag_to_cpu(struct ufs_hba *hba, unsigned int tag)
-{
-	struct ufshcd_lrb *lrbp = &hba->lrb[tag];
-
-	if (lrbp && lrbp->cmd && scsi_cmd_to_rq(lrbp->cmd))
-		return blk_mq_rq_cpu(scsi_cmd_to_rq(lrbp->cmd));
-	return -EINVAL;
-}
-
 static struct qos_cpu_group *cpu_to_group(struct ufs_qcom_qos_req *r,
 					  unsigned int cpu)
 {
@@ -3623,22 +3615,21 @@ static void ufs_qcom_qos_vote_current_cpu(struct ufs_hba *hba)
 	ufs_qcom_qos_vote_group(qcg, hba, cpu);
 }
 
-static void ufs_qcom_qos(struct ufs_hba *hba, int tag)
+static void ufs_qcom_qos(struct ufs_hba *hba, struct request *rq)
 {
 	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
-	struct ufshcd_lrb *lrbp = &hba->lrb[tag];
 	struct qos_cpu_group *qcg;
 	int cpu;
 
 	if (!host->ufs_qos)
 		return;
 
-	if (!lrbp->cmd) {
+	if (blk_mq_is_reserved_rq(rq)) {
 		ufs_qcom_qos_vote_current_cpu(hba);
 		return;
 	}
 
-	cpu = tag_to_cpu(hba, tag);
+	cpu = blk_mq_rq_cpu(rq);
 	if (cpu < 0)
 		return;
 	qcg = cpu_to_group(host->ufs_qos, cpu);
@@ -4825,8 +4816,7 @@ static int ufs_qcom_init(struct ufs_hba *hba)
 	ufs_qcom_init_sysfs(hba);
 	ufs_qcom_init_bus_vote_sysfs(host);
 
-	ut->tcd = devm_thermal_of_cooling_device_register(dev,
-							  dev->of_node,
+	ut->tcd = devm_thermal_of_cooling_device_register(dev, 0,
 							  "ufs",
 							  dev,
 							  &ufs_thermal_ops);
@@ -8785,8 +8775,9 @@ static void ufs_qcom_remove_tx_eq_sysfs(struct ufs_qcom_host *host)
 }
 
 static void ufs_qcom_hook_send_command(void *param, struct ufs_hba *hba,
-				       struct ufshcd_lrb *lrbp)
+				       struct scsi_cmnd *cmd)
 {
+	struct request *rq = scsi_cmd_to_rq(cmd);
 	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
 	unsigned long flags;
 
@@ -8798,24 +8789,22 @@ static void ufs_qcom_hook_send_command(void *param, struct ufs_hba *hba,
 		spin_unlock_irqrestore(hba->host->host_lock, flags);
 	}
 
-	if (lrbp)
-		ufs_qcom_qos(hba, lrbp->task_tag);
+	ufs_qcom_qos(hba, rq);
 
-	if (lrbp && lrbp->cmd && lrbp->cmd->cmnd[0]) {
-		struct request *rq = scsi_cmd_to_rq(lrbp->cmd);
+	if (!blk_mq_is_reserved_rq(rq) && cmd->cmnd[0]) {
 		int sz = rq ? blk_rq_sectors(rq) : 0;
 
 		if (!hba->mcq_enabled) {
 			ufs_qcom_log_str(host, "<,%x,%d,%x,%d\n",
-							lrbp->cmd->cmnd[0],
-							lrbp->task_tag,
+							cmd->cmnd[0],
+							rq->tag,
 							ufshcd_readl(hba,
 								REG_UTP_TRANSFER_REQ_DOOR_BELL),
 							sz);
 			if (host->dbg_en)
 				trace_ufs_qcom_command(dev_name(hba->dev), UFS_QCOM_CMD_SEND,
-						lrbp->cmd->cmnd[0],
-						lrbp->task_tag,
+						cmd->cmnd[0],
+						rq->tag,
 						ufshcd_readl(hba,
 							REG_UTP_TRANSFER_REQ_DOOR_BELL),
 						sz);
@@ -8830,14 +8819,14 @@ static void ufs_qcom_hook_send_command(void *param, struct ufs_hba *hba,
 			struct ufs_hw_queue *hwq = &hba->uhq[idx];
 
 			ufs_qcom_log_str(host, "<,%x,%d,%d,%d\n",
-							lrbp->cmd->cmnd[0],
-							lrbp->task_tag,
+							cmd->cmnd[0],
+							rq->tag,
 							hwq->id,
 							sz);
 			if (host->dbg_en)
 				trace_ufs_qcom_command(dev_name(hba->dev), UFS_QCOM_CMD_SEND,
-						lrbp->cmd->cmnd[0],
-						lrbp->task_tag,
+						cmd->cmnd[0],
+						rq->tag,
 						hwq->id,
 						sz);
 		}
@@ -8845,9 +8834,9 @@ static void ufs_qcom_hook_send_command(void *param, struct ufs_hba *hba,
 }
 
 static void ufs_qcom_hook_compl_command(void *param, struct ufs_hba *hba,
-				       struct ufshcd_lrb *lrbp)
+				       struct scsi_cmnd *cmd)
 {
-
+	struct request *rq = scsi_cmd_to_rq(cmd);
 	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
 	unsigned long flags;
 
@@ -8860,21 +8849,20 @@ static void ufs_qcom_hook_compl_command(void *param, struct ufs_hba *hba,
 		spin_unlock_irqrestore(hba->host->host_lock, flags);
 	}
 
-	if (lrbp && lrbp->cmd) {
-		struct request *rq = scsi_cmd_to_rq(lrbp->cmd);
+	if (!blk_mq_is_reserved_rq(rq)) {
 		int sz = rq ? blk_rq_sectors(rq) : 0;
 
 		if (!hba->mcq_enabled) {
 			ufs_qcom_log_str(host, ">,%x,%d,%x,%d\n",
-							lrbp->cmd->cmnd[0],
-							lrbp->task_tag,
+							cmd->cmnd[0],
+							rq->tag,
 							ufshcd_readl(hba,
 								REG_UTP_TRANSFER_REQ_DOOR_BELL),
 							sz);
 			if (host->dbg_en)
 				trace_ufs_qcom_command(dev_name(hba->dev), UFS_QCOM_CMD_COMPL,
-						lrbp->cmd->cmnd[0],
-						lrbp->task_tag,
+						cmd->cmnd[0],
+						rq->tag,
 						ufshcd_readl(hba,
 							REG_UTP_TRANSFER_REQ_DOOR_BELL),
 						sz);
@@ -8893,14 +8881,14 @@ static void ufs_qcom_hook_compl_command(void *param, struct ufs_hba *hba,
 			struct ufs_hw_queue *hwq = &hba->uhq[idx];
 
 			ufs_qcom_log_str(host, ">,%x,%d,%d,%d\n",
-							lrbp->cmd->cmnd[0],
-							lrbp->task_tag,
+							cmd->cmnd[0],
+							rq->tag,
 							hwq->id,
 							sz);
 			if (host->dbg_en)
 				trace_ufs_qcom_command(dev_name(hba->dev), UFS_QCOM_CMD_COMPL,
-						lrbp->cmd->cmnd[0],
-						lrbp->task_tag,
+						cmd->cmnd[0],
+						rq->tag,
 						hwq->id,
 						sz);
 		}
