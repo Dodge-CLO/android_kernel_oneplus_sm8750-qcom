@@ -982,7 +982,7 @@ static int smmu_proxy_vm_status_handler(struct notifier_block *nb,
 			if (vmperm->vmids[i] != vmid)
 				continue;
 
-			pr_debug("vmid %d shutdown: clearing dtor %pS for dmabuf-inode %lu handle %u\n",
+			pr_debug("vmid %d shutdown: clearing dtor %pS for dmabuf-inode %llu handle %u\n",
 				 vmid, vmperm->dtor,
 				 file_inode(vmperm->dmabuf->file)->i_ino,
 				 vmperm->memparcel_hdl);
