@@ -591,14 +591,11 @@ class BazelBuilder:
                 "--//soc-repo:skip_{}=true".format(s)
                 for s in self.skip_list if s != 'abi'])
 
-        self.user_opts.append("--incompatible_sandbox_hermetic_tmp=false")
+        self.user_opts.append("--repo_contents_cache=")
         self.user_opts.append("--noenable_workspace")
         self.user_opts.append(
             "--override_module=rules_kotlin="
             "%workspace%/build/kernel/kleaf/bzlmod/fake_modules/rules_kotlin")
-        self.user_opts.append(
-            "--override_module=protobuf="
-            "%workspace%/build/kernel/kleaf/bzlmod/fake_modules/protobuf")
         self.user_opts.append(
             "--override_module=rules_java="
             "%workspace%/build/kernel/kleaf/bzlmod/fake_modules/rules_java")
