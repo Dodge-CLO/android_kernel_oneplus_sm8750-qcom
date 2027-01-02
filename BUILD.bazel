@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0
 
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_devicetree//devicetree:devicetree_library.bzl", "devicetree_library")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//build:msm_kernel_extensions.bzl", "define_top_level_rules")
@@ -30,7 +31,6 @@ load(
     "define_parrot",
     "define_parrot_tuivm",
 )
-load(":kleaf-scripts/targets/pebble_le.bzl", "define_pebble_le")
 load(
     ":kleaf-scripts/targets/sun.bzl",
     "define_sun",
@@ -193,7 +193,7 @@ filegroup(
         "//common:drivers/android/debug_kinfo.h",
         "//common:drivers/base/regmap/internal.h",
         "//common:drivers/clk/clk.h",
-        "//common:drivers/devfreq/governor.h",
+        "//common:include/linux/devfreq-governor.h",
         "//common:drivers/dma/dmaengine.h",
         "//common:drivers/dma/virt-dma.h",
         "//common:drivers/edac/edac_device.h",
@@ -253,7 +253,14 @@ filegroup(
         "//common:kernel/rcu/rcu.h",
         "//common:kernel/sched/cpudeadline.h",
         "//common:kernel/sched/cpupri.h",
-        "//common:kernel/sched/ext.h",
+        "//common:kernel/sched/ext/arena.h",
+        "//common:kernel/sched/ext/cid.h",
+        "//common:kernel/sched/ext/ext.h",
+        "//common:kernel/sched/ext/idle.h",
+        "//common:kernel/sched/ext/inlines.h",
+        "//common:kernel/sched/ext/internal.h",
+        "//common:kernel/sched/ext/sub.h",
+        "//common:kernel/sched/ext/types.h",
         "//common:kernel/sched/features.h",
         "//common:kernel/sched/sched.h",
         "//common:kernel/sched/stats.h",
@@ -357,14 +364,6 @@ define_art_tuivm()
 define_art_oemvm()
 
 define_art_vms()
-
-define_pebble_le()
-
-#define_vienna()
-
-#define_lahaina()
-
-#define_x1p42100()
 
 define_parrot()
 

@@ -105,6 +105,7 @@ def define_base_kernel(name, base_kernel, defconfig, defconfig_fragments = None)
             out_list.remove(item)
     kernel_build(
         name = base_kernel,
+        pahole = "//common:pahole",
         srcs = [
             "//common:kernel_aarch64_sources",
             ":soc_repo_sources",

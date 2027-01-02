@@ -18,6 +18,7 @@ def define_consolidated_kernel(name, page_size):
     # specifically ABI monitoring.
     kernel_build(
         name = name,
+        pahole = "//common:pahole",
         srcs = ["//common:kernel_aarch64_sources"],
         outs = aarch64_outs,
         arch = "arm64",

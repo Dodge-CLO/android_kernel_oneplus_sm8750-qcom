@@ -85,6 +85,7 @@ def define_qc_core_kernel(name, defconfig, defconfig_fragments = None):
 
     kernel_build(
         name = name,
+        pahole = "//common:pahole",
         srcs = ["//common:kernel_aarch64_sources"],
         outs = [
             # keep sorted
