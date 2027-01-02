@@ -252,6 +252,13 @@ out:
 	return ret;
 }
 
+static int virtio_clk_determine_rate(struct clk_hw *hw, struct clk_rate_request *req)
+{
+	req->rate = virtio_clk_round_rate(hw, req->rate, &req->best_parent_rate);
+
+	return 0;
+}
+
 static unsigned long virtio_clk_get_rate(struct clk_hw *hw,
 		unsigned long parent_rate)
 {
@@ -385,7 +392,7 @@ static const struct clk_ops clk_virtio_ops = {
 	.prepare	= virtio_clk_prepare,
 	.unprepare	= virtio_clk_unprepare,
 	.set_rate	= virtio_clk_set_rate,
-	.round_rate	= virtio_clk_round_rate,
+	.determine_rate	= virtio_clk_determine_rate,
 	.recalc_rate	= virtio_clk_get_rate,
 	.set_parent	= virtio_clk_set_parent,
 	.get_parent	= virtio_clk_get_parent,
