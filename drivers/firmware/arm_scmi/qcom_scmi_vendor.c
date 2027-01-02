@@ -7,7 +7,6 @@
 #include <linux/qcom_scmi_vendor.h>
 
 #define	EXTENDED_MSG_ID			0
-#define	SCMI_MAX_TX_RX_SIZE		104
 #define	PROTOCOL_PAYLOAD_SIZE		16
 #define	SET_PARAM			0x10
 #define	GET_PARAM			0x11
