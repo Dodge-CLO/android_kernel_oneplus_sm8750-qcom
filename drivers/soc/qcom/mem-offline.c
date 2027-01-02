@@ -38,7 +38,9 @@ struct movable_zone_fill_control {
 
 static void fill_movable_zone_fn(struct work_struct *work);
 static DECLARE_WORK(fill_movable_zone_work, fill_movable_zone_fn);
+#ifdef CONFIG_QCOM_MEM_OFFLINE_ZONE_BALANCING
 static DEFINE_MUTEX(page_migrate_lock);
+#endif
 #define RPM_DDR_REQ 0x726464
 #define AOP_MSG_ADDR_MASK		0xffffffff
 #define AOP_MSG_ADDR_HIGH_SHIFT		32
