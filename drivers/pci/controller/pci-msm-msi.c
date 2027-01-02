@@ -218,15 +218,20 @@ static void msm_msi_unmask_irq(struct irq_data *data)
 	spin_unlock_irqrestore(&msi->cfg_lock, flags);
 }
 
-static int msm_msi_domain_prepare(struct irq_domain *domain, struct device *dev,
-				int nvec, msi_alloc_info_t *arg)
+/* Find the client of @dev or create it. Call with msi->mutex held. */
+static struct msm_msi_client *msm_msi_get_client(struct msm_msi *msi,
+						 struct device *dev)
 {
-	struct msm_msi *msi = (irq_domain_is_msi_parent(domain) ? domain : domain->parent)->host_data;
 	struct msm_msi_client *client;
+
+	list_for_each_entry(client, &msi->clients, node) {
+		if (client->dev == dev)
+			return client;
+	}
 
 	client = kzalloc(sizeof(*client), GFP_KERNEL);
 	if (!client)
-		return -ENOMEM;
+		return NULL;
 
 	client->msi = msi;
 	client->dev = dev;
@@ -242,20 +247,29 @@ static int msm_msi_domain_prepare(struct irq_domain *domain, struct device *dev,
 					msi->msi_addr_size, DMA_FROM_DEVICE, 0);
 		if (dma_mapping_error(client->dev, client->msi_addr)) {
 			dev_err(msi->dev, "MSI: failed to map msi address\n");
-			client->msi_addr = 0;
 			kfree(client);
-			return -ENOMEM;
+			return NULL;
 		}
 	}
 
-	mutex_lock(&msi->mutex);
 	list_add_tail(&client->node, &msi->clients);
-	mutex_unlock(&msi->mutex);
 
-	/* zero out struct for framework */
-	memset(arg, 0, sizeof(*arg));
+	return client;
+}
 
-	return 0;
+/* Drop @client once it has no vectors left. Call with msi->mutex held. */
+static void msm_msi_put_client(struct msm_msi_client *client)
+{
+	struct msm_msi *msi = client->msi;
+
+	if (client->nr_irqs)
+		return;
+
+	if (msi->type == MSM_MSI_TYPE_QCOM)
+		dma_unmap_resource(client->dev, client->msi_addr,
+				msi->msi_addr_size, DMA_FROM_DEVICE, 0);
+	list_del(&client->node);
+	kfree(client);
 }
 
 static bool msm_msi_init_dev_info(struct device *dev, struct irq_domain *domain,
@@ -265,7 +279,6 @@ static bool msm_msi_init_dev_info(struct device *dev, struct irq_domain *domain,
 	if (!msi_lib_init_dev_msi_info(dev, domain, real_parent, info))
 		return false;
 
-	info->ops->msi_prepare = msm_msi_domain_prepare;
 	info->chip->irq_enable = msm_msi_unmask_irq;
 	info->chip->irq_disable = msm_msi_mask_irq;
 	info->chip->irq_mask = msm_msi_mask_irq;
@@ -327,22 +340,15 @@ static int msm_msi_irq_domain_alloc(struct irq_domain *domain,
 				      void *args)
 {
 	struct msm_msi *msi = domain->host_data;
-	struct msm_msi_client *tmp, *client = NULL;
+	struct msm_msi_client *client;
 	struct device *dev = ((msi_alloc_info_t *)args)->desc->dev;
 	int i, ret = 0;
 	int pos;
 
 	mutex_lock(&msi->mutex);
-	list_for_each_entry(tmp, &msi->clients, node) {
-		if (tmp->dev == dev) {
-			client = tmp;
-			break;
-		}
-	}
-
+	client = msm_msi_get_client(msi, dev);
 	if (!client) {
-		dev_err(msi->dev, "MSI: failed to find client dev\n");
-		ret = -ENODEV;
+		ret = -ENOMEM;
 		goto out;
 	}
 
@@ -351,6 +357,7 @@ static int msm_msi_irq_domain_alloc(struct irq_domain *domain,
 	if (pos < msi->nr_virqs) {
 		bitmap_set(msi->bitmap, pos, nr_irqs);
 	} else {
+		msm_msi_put_client(client);
 		ret = -ENOSPC;
 		goto out;
 	}
@@ -394,17 +401,9 @@ static void msm_msi_irq_domain_free(struct irq_domain *domain,
 
 	bitmap_clear(msi->bitmap, msi_irq->pos, nr_irqs);
 	client->nr_irqs -= nr_irqs;
-
-	if (!client->nr_irqs) {
-		if (msi->type == MSM_MSI_TYPE_QCOM)
-			dma_unmap_resource(client->dev, client->msi_addr,
-					msi->msi_addr_size, DMA_FROM_DEVICE, 0);
-		list_del(&client->node);
-		kfree(client);
-	}
+	msm_msi_put_client(client);
 
 	mutex_unlock(&msi->mutex);
-
 }
 
 static const struct irq_domain_ops msi_domain_ops = {
