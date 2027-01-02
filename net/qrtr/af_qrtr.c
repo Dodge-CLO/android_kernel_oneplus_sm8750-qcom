@@ -1005,7 +1005,7 @@ static struct sk_buff *qrtr_get_backup(size_t len)
 		skb = skb_dequeue(&qrtr_backup_hi);
 
 	if (skb)
-		queue_work(system_unbound_wq, &qrtr_backup_work);
+		queue_work(system_dfl_wq, &qrtr_backup_work);
 
 	return skb;
 }
@@ -1015,7 +1015,7 @@ static void qrtr_backup_init(void)
 	skb_queue_head_init(&qrtr_backup_lo);
 	skb_queue_head_init(&qrtr_backup_hi);
 	INIT_WORK(&qrtr_backup_work, qrtr_alloc_backup);
-	queue_work(system_unbound_wq, &qrtr_backup_work);
+	queue_work(system_dfl_wq, &qrtr_backup_work);
 }
 
 static void qrtr_backup_deinit(void)
@@ -1804,7 +1804,7 @@ static int qrtr_autobind(struct socket *sock)
 }
 
 /* Bind socket to specified sockaddr. */
-static int qrtr_bind(struct socket *sock, struct sockaddr *saddr, int len)
+static int qrtr_bind(struct socket *sock, struct sockaddr_unsized *saddr, int len)
 {
 	DECLARE_SOCKADDR(struct sockaddr_qrtr *, addr, saddr);
 	struct qrtr_sock *ipc = qrtr_sk(sock->sk);
@@ -2223,7 +2223,7 @@ out:
 	return rc;
 }
 
-static int qrtr_connect(struct socket *sock, struct sockaddr *saddr,
+static int qrtr_connect(struct socket *sock, struct sockaddr_unsized *saddr,
 			int len, int flags)
 {
 	DECLARE_SOCKADDR(struct sockaddr_qrtr *, addr, saddr);
@@ -2460,7 +2460,7 @@ static int qrtr_create(struct net *net, struct socket *sock,
 	ipc->signal_on_recv = false;
 	init_completion(&ipc->rx_queue_has_space);
 	spin_lock_init(&ipc->signal_lock);
-	strncpy(ipc->owner_comm, current->comm, TASK_COMM_LEN);
+	strscpy_pad(ipc->owner_comm, current->comm, TASK_COMM_LEN);
 	ipc->owner_pid = current->pid;
 
 	return 0;

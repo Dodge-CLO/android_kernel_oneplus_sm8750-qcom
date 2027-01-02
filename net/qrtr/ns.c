@@ -425,7 +425,7 @@ static int ctrl_cmd_bye(struct sockaddr_qrtr *from)
 		sq.sq_node = srv->node;
 		sq.sq_port = srv->port;
 
-		msg.msg_name = (struct sockaddr *)&sq;
+		msg.msg_name = (struct sockaddr_unsized *)&sq;
 		msg.msg_namelen = sizeof(sq);
 
 		ret = kernel_sendmsg(qrtr_ns.sock, &msg, &iv, 1, sizeof(pkt));
@@ -505,7 +505,7 @@ static int ctrl_cmd_del_client(struct sockaddr_qrtr *from,
 		sq.sq_node = srv->node;
 		sq.sq_port = srv->port;
 
-		msg.msg_name = (struct sockaddr *)&sq;
+		msg.msg_name = (struct sockaddr_unsized *)&sq;
 		msg.msg_namelen = sizeof(sq);
 
 		ret = kernel_sendmsg(qrtr_ns.sock, &msg, &iv, 1, sizeof(pkt));
@@ -684,7 +684,7 @@ static void qrtr_ns_worker(struct kthread_work *work)
 	struct kvec iv;
 	int ret;
 
-	msg.msg_name = (struct sockaddr *)&sq;
+	msg.msg_name = (struct sockaddr_unsized *)&sq;
 	msg.msg_namelen = sizeof(sq);
 
 	recv_buf = kzalloc(recv_buf_size, GFP_KERNEL);
@@ -812,7 +812,7 @@ int qrtr_ns_init(void)
 	sq.sq_port = QRTR_PORT_CTRL;
 	qrtr_ns.local_node = sq.sq_node;
 
-	ret = kernel_bind(qrtr_ns.sock, (struct sockaddr *)&sq, sizeof(sq));
+	ret = kernel_bind(qrtr_ns.sock, (struct sockaddr_unsized *)&sq, sizeof(sq));
 	if (ret < 0) {
 		pr_err("failed to bind to socket\n");
 		goto err_wq;

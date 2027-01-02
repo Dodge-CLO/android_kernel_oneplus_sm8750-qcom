@@ -510,7 +510,7 @@ static int qmsgq_autobind(struct socket *sock)
 	return __qmsgq_bind(sock, &addr);
 }
 
-static int qmsgq_bind(struct socket *sock, struct sockaddr *addr, int len)
+static int qmsgq_bind(struct socket *sock, struct sockaddr_unsized *addr, int len)
 {
 	struct sockaddr_vm *vm_addr;
 	struct sock *sk = sock->sk;
@@ -626,7 +626,7 @@ out:
 	return err;
 }
 
-static int qmsgq_connect(struct socket *sock, struct sockaddr *addr, int addr_len, int flags)
+static int qmsgq_connect(struct socket *sock, struct sockaddr_unsized *addr, int addr_len, int flags)
 {
 	struct qmsgq_sock *qsk = sk_qsk(sock->sk);
 	const struct qmsgq_endpoint *transport;
@@ -696,7 +696,7 @@ static int qmsgq_connect(struct socket *sock, struct sockaddr *addr, int addr_le
 		if (flags & O_NONBLOCK) {
 			sock_hold(sk);
 
-			if (mod_delayed_work(system_wq, &qsk->connect_work,
+			if (mod_delayed_work(system_percpu_wq, &qsk->connect_work,
 					     timeout))
 				sock_put(sk);
 
@@ -924,7 +924,7 @@ out:
 	return err;
 }
 
-static int qmsgq_dgram_connect(struct socket *sock, struct sockaddr *addr, int addr_len, int flags)
+static int qmsgq_dgram_connect(struct socket *sock, struct sockaddr_unsized *addr, int addr_len, int flags)
 {
 	struct sockaddr_vm *remote_addr;
 	struct qmsgq_sock *qsk;
