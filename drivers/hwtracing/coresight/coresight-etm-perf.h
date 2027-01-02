@@ -20,6 +20,17 @@ struct cscfg_config_desc;
  */
 #define ETM_ADDR_CMP_MAX	8
 
+/* Bit offsets of the perf options, linux/coresight-pmu.h had them before 7.3 */
+#define ETM_OPT_BRANCH_BROADCAST	8
+#define ETM_OPT_CYCACC		12
+#define ETM_OPT_CTXTID		14
+#define ETM_OPT_CTXTID2		15
+#define ETM_OPT_TS		28
+#define ETM_OPT_RETSTK		29
+
+/* ETMv4 CONFIGR programming bits for the ETM options */
+#define ETM4_CFG_BIT_BB		3
+
 /**
  * struct etm_filter - single instruction range or start/stop configuration.
  * @start_addr:	The address to start tracing on.
