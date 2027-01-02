@@ -442,10 +442,6 @@ int qcom_iommu_set_fault_model(struct iommu_domain *domain, int fault_model)
 }
 EXPORT_SYMBOL(qcom_iommu_set_fault_model);
 
-/*
- * Sets the client function which gets called during non-threaded irq
- * fault handler when registered.
- */
 void qcom_iommu_set_fault_handler(struct iommu_domain *domain,
 				  iommu_fault_handler_t handler,
 				  void *token)
@@ -459,6 +455,10 @@ void qcom_iommu_set_fault_handler(struct iommu_domain *domain,
 }
 EXPORT_SYMBOL_GPL(qcom_iommu_set_fault_handler);
 
+/*
+ * Sets the client function which gets called during non-threaded irq
+ * fault handler when registered.
+ */
 int qcom_iommu_set_fault_handler_irq(struct iommu_domain *domain,
 				     fault_handler_irq_t handler_irq,
 				     void *token)
