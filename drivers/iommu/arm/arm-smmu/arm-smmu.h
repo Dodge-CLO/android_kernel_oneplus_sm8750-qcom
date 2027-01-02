@@ -508,6 +508,9 @@ struct arm_smmu_domain {
 	struct arm_smmu_mapping_cfg	mapping_cfg;
 	bool				delayed_s1_trans_enable;
 	u32				secure_vmid;
+	spinlock_t			handler_lock;
+	iommu_fault_handler_t		fault_handler;
+	void				*handler_token;
 	fault_handler_irq_t		fault_handler_irq;
 	void				*handler_irq_token;
 

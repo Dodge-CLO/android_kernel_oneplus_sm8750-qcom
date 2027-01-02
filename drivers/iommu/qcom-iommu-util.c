@@ -446,6 +446,19 @@ EXPORT_SYMBOL(qcom_iommu_set_fault_model);
  * Sets the client function which gets called during non-threaded irq
  * fault handler when registered.
  */
+void qcom_iommu_set_fault_handler(struct iommu_domain *domain,
+				  iommu_fault_handler_t handler,
+				  void *token)
+{
+	struct qcom_iommu_ops *ops = to_qcom_iommu_ops(domain->ops);
+
+	if (ops && ops->set_fault_handler)
+		ops->set_fault_handler(domain, handler, token);
+	else
+		iommu_set_fault_handler(domain, handler, token);
+}
+EXPORT_SYMBOL_GPL(qcom_iommu_set_fault_handler);
+
 int qcom_iommu_set_fault_handler_irq(struct iommu_domain *domain,
 				     fault_handler_irq_t handler_irq,
 				     void *token)
@@ -774,15 +787,6 @@ static void register_iommu_limit_align_shift(void)
 	}
 }
 
-void qcom_iommu_set_fault_handler(struct iommu_domain *domain,
-				  iommu_fault_handler_t handler,
-				  void *token)
-{
-	domain->android_vendor_data1[0] = (u64)handler;
-	domain->android_vendor_data1[1] = (u64)token;
-}
-EXPORT_SYMBOL_GPL(qcom_iommu_set_fault_handler);
-
 #else
 static void register_iommu_iovad_init_alloc_algo_vh(void)
 {
@@ -795,13 +799,6 @@ static void register_iommu_alloc_insert_iova_vh(void)
 static void register_iommu_limit_align_shift(void)
 {
 }
-
-void qcom_iommu_set_fault_handler(struct iommu_domain *domain,
-				  iommu_fault_handler_t handler,
-				  void *token)
-{
-}
-EXPORT_SYMBOL_GPL(qcom_iommu_set_fault_handler);
 #endif
 
 /*

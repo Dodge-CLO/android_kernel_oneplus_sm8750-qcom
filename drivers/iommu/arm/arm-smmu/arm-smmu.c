@@ -849,6 +849,9 @@ static int report_iommu_fault_helper(struct arm_smmu_domain *smmu_domain,
 	u32 fsr, fsynr;
 	unsigned long iova;
 	int flags;
+	iommu_fault_handler_t handler;
+	unsigned long irqflags;
+	void *token;
 	struct iommu_domain *domain;
 
 	fsr = arm_smmu_cb_read(smmu, idx, ARM_SMMU_CB_FSR);
@@ -867,15 +870,12 @@ static int report_iommu_fault_helper(struct arm_smmu_domain *smmu_domain,
 		flags |= IOMMU_FAULT_TRANSACTION_STALLED;
 
 	domain = &smmu_domain->domain;
-#ifdef CONFIG_ANDROID_VENDOR_OEM_DATA
-	if (domain->android_vendor_data1[0]) {
-		iommu_fault_handler_t handler =
-			(iommu_fault_handler_t)domain->android_vendor_data1[0];
-		void *token = (void *)domain->android_vendor_data1[1];
-
+	spin_lock_irqsave(&smmu_domain->handler_lock, irqflags);
+	handler = smmu_domain->fault_handler;
+	token = smmu_domain->handler_token;
+	spin_unlock_irqrestore(&smmu_domain->handler_lock, irqflags);
+	if (handler)
 		return handler(domain, smmu->dev, iova, flags, token);
-	}
-#endif
 
 	return report_iommu_fault(domain, smmu->dev, iova, flags);
 }
@@ -1675,6 +1675,7 @@ static struct iommu_domain *arm_smmu_domain_alloc_paging(struct device *dev)
 		return NULL;
 
 	mutex_init(&smmu_domain->init_mutex);
+	spin_lock_init(&smmu_domain->handler_lock);
 	spin_lock_init(&smmu_domain->cb_lock);
 	spin_lock_init(&smmu_domain->sync_lock);
 	spin_lock_init(&smmu_domain->iotlb_gather_lock);
@@ -2089,7 +2090,8 @@ static struct iommu_group *of_get_device_group(struct device *dev)
 	return group;
 }
 
-static int arm_smmu_attach_dev(struct iommu_domain *domain, struct device *dev)
+static int arm_smmu_attach_dev(struct iommu_domain *domain,
+			       struct device *dev, struct iommu_domain *old)
 {
 	struct arm_smmu_domain *smmu_domain = to_smmu_domain(domain);
 	struct iommu_fwspec *fwspec = dev_iommu_fwspec_get(dev);
@@ -2179,7 +2181,7 @@ static int arm_smmu_attach_dev_type(struct device *dev,
 }
 
 static int arm_smmu_attach_dev_identity(struct iommu_domain *domain,
-					struct device *dev)
+					struct device *dev, struct iommu_domain *old)
 {
 	return arm_smmu_attach_dev_type(dev, S2CR_TYPE_BYPASS);
 }
@@ -2194,7 +2196,7 @@ static struct iommu_domain arm_smmu_identity_domain = {
 };
 
 static int arm_smmu_attach_dev_blocked(struct iommu_domain *domain,
-				       struct device *dev)
+				       struct device *dev, struct iommu_domain *old)
 {
 	return arm_smmu_attach_dev_type(dev, S2CR_TYPE_FAULT);
 }
@@ -2855,6 +2857,18 @@ static int arm_smmu_set_fault_model(struct iommu_domain *domain, int fault_model
 	return ret;
 }
 
+static void arm_smmu_set_fault_handler(struct iommu_domain *domain,
+		iommu_fault_handler_t handler, void *token)
+{
+	struct arm_smmu_domain *smmu_domain = to_smmu_domain(domain);
+	unsigned long flags;
+
+	spin_lock_irqsave(&smmu_domain->handler_lock, flags);
+	smmu_domain->handler_token = token;
+	smmu_domain->fault_handler = handler;
+	spin_unlock_irqrestore(&smmu_domain->handler_lock, flags);
+}
+
 static void arm_smmu_set_fault_handler_irq(struct iommu_domain *domain,
 		fault_handler_irq_t handler_irq, void *token)
 {
@@ -2935,6 +2949,7 @@ static const struct qcom_iommu_ops arm_smmu_ops = {
 	.get_asid_nr			= arm_smmu_get_asid_nr,
 	.set_secure_vmid		= arm_smmu_set_secure_vmid,
 	.set_fault_model		= arm_smmu_set_fault_model,
+	.set_fault_handler		= arm_smmu_set_fault_handler,
 	.set_fault_handler_irq		= arm_smmu_set_fault_handler_irq,
 	.enable_s1_translation		= arm_smmu_enable_s1_translation,
 	.get_mappings_configuration	= arm_smmu_get_mappings_configuration,
