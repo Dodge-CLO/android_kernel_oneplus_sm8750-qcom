@@ -24,7 +24,7 @@ static int qcom_scmi_set_param(const struct scmi_protocol_handle *ph, void *buf,
 	if (!ph || !ph->xops)
 		return ret;
 	ret = ph->xops->xfer_get_init(ph, SET_PARAM, size + PROTOCOL_PAYLOAD_SIZE,
-			SCMI_MAX_TX_RX_SIZE, &t);
+			0, &t);
 	if (ret)
 		return ret;
 	msg = t->tx.buf;
@@ -49,7 +49,7 @@ static int qcom_scmi_get_param(const struct scmi_protocol_handle *ph, void *buf,
 	if (!ph || !ph->xops || !buf)
 		return ret;
 	ret = ph->xops->xfer_get_init(ph, GET_PARAM, tx_size + PROTOCOL_PAYLOAD_SIZE,
-			SCMI_MAX_TX_RX_SIZE, &t);
+			0, &t);
 	if (ret)
 		return ret;
 	msg = t->tx.buf;
@@ -63,9 +63,10 @@ static int qcom_scmi_get_param(const struct scmi_protocol_handle *ph, void *buf,
 		if (t->rx.len > rx_size) {
 			pr_err("SCMI received buffer size %lu is more than expected size %lu\n",
 				t->rx.len, rx_size);
-			return -EMSGSIZE;
+			ret = -EMSGSIZE;
+		} else {
+			memcpy(buf, t->rx.buf, t->rx.len);
 		}
-		memcpy(buf, t->rx.buf, t->rx.len);
 	}
 	ph->xops->xfer_put(ph, t);
 
@@ -82,7 +83,7 @@ static int qcom_scmi_start_activity(const struct scmi_protocol_handle *ph,
 	if (!ph || !ph->xops)
 		return ret;
 	ret = ph->xops->xfer_get_init(ph, START_ACTIVITY, size + PROTOCOL_PAYLOAD_SIZE,
-			SCMI_MAX_TX_RX_SIZE, &t);
+			0, &t);
 	if (ret)
 		return ret;
 	msg = t->tx.buf;
@@ -107,7 +108,7 @@ static int qcom_scmi_stop_activity(const struct scmi_protocol_handle *ph, void *
 	if (!ph || !ph->xops)
 		return ret;
 	ret = ph->xops->xfer_get_init(ph, STOP_ACTIVITY, size + PROTOCOL_PAYLOAD_SIZE,
-			SCMI_MAX_TX_RX_SIZE, &t);
+			0, &t);
 	if (ret)
 		return ret;
 	msg = t->tx.buf;
