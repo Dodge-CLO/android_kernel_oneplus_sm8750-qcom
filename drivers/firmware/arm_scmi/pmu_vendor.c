@@ -85,9 +85,7 @@ static struct scmi_pmu_vendor_ops pmu_config_ops = {
 
 static int scmi_pmu_protocol_init(const struct scmi_protocol_handle *ph)
 {
-	u32 version;
-
-	ph->xops->version_get(ph, &version);
+	u32 version = ph->version;
 
 	dev_dbg(ph->dev, "version %d.%d\n",
 		PROTOCOL_REV_MAJOR(version), PROTOCOL_REV_MINOR(version));
@@ -100,6 +98,7 @@ static const struct scmi_protocol scmi_pmu = {
 	.vendor_id = "Qualcomm",
 	.owner = THIS_MODULE,
 	.instance_init = &scmi_pmu_protocol_init,
+	.supported_version = 0x10000,
 	.ops = &pmu_config_ops,
 };
 module_scmi_protocol(scmi_pmu);

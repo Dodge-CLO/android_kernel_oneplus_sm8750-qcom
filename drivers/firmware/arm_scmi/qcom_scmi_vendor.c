@@ -129,14 +129,7 @@ static struct qcom_scmi_vendor_ops qcom_proto_ops = {
 
 static int qcom_scmi_vendor_protocol_init(const struct scmi_protocol_handle *ph)
 {
-	u32 version;
-	int ret;
-
-	ret = ph->xops->version_get(ph, &version);
-	if (ret == -ETIMEDOUT)
-		ret = -EPROBE_DEFER;
-	if (ret)
-		return dev_err_probe(ph->dev, ret, "Unable to get version\n");
+	u32 version = ph->version;
 
 	dev_dbg(ph->dev, "qcom scmi version %d.%d\n",
 		PROTOCOL_REV_MAJOR(version), PROTOCOL_REV_MINOR(version));
@@ -147,6 +140,7 @@ static const struct scmi_protocol qcom_scmi_vendor = {
 	.id = QCOM_SCMI_VENDOR_PROTOCOL,
 	.vendor_id = "Qualcomm",
 	.owner = THIS_MODULE,
+	.supported_version = 0x10000,
 	.instance_init = &qcom_scmi_vendor_protocol_init,
 	.ops = &qcom_proto_ops,
 };

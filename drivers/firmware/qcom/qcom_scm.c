@@ -3681,7 +3681,7 @@ static int qcom_scm_query_wq_queue_info(struct qcom_scm *scm)
 		return ret;
 	parent_irq_node = of_irq_find_parent(__scm->dev->of_node);
 
-	fwspec.fwnode = of_node_to_fwnode(parent_irq_node);
+	fwspec.fwnode = of_fwnode_handle(parent_irq_node);
 
 	scm->waitq.irq = irq_create_fwspec_mapping(&fwspec);
 
@@ -3833,7 +3833,7 @@ static int __qcom_multi_smc_init(struct qcom_scm *__scm,
 		}
 		ret = devm_request_irq(__scm->dev, irq,
 				qcom_scm_irq_handler,
-				IRQF_ONESHOT, "qcom-scm", __scm);
+				0, "qcom-scm", __scm);
 		if (ret < 0) {
 			dev_err(__scm->dev, "Failed to request qcom-scm irq: %d\n", ret);
 			return ret;

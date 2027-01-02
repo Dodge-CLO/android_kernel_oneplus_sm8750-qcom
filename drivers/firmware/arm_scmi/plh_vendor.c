@@ -153,9 +153,7 @@ static const struct scmi_plh_vendor_ops plh_proto_ops = {
 
 static int scmi_plh_vendor_protocol_init(const struct scmi_protocol_handle *ph)
 {
-	u32 version;
-
-	ph->xops->version_get(ph, &version);
+	u32 version = ph->version;
 
 	dev_dbg(ph->dev, "PLH version %d.%d\n",
 		PROTOCOL_REV_MAJOR(version), PROTOCOL_REV_MINOR(version));
@@ -168,6 +166,7 @@ static const struct scmi_protocol scmi_plh_vendor = {
 	.vendor_id = "Qualcomm",
 	.owner = THIS_MODULE,
 	.instance_init = &scmi_plh_vendor_protocol_init,
+	.supported_version = 0x10000,
 	.ops = &plh_proto_ops,
 };
 module_scmi_protocol(scmi_plh_vendor);
