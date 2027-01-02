@@ -4146,7 +4146,7 @@ static void remove_task_from_group(struct task_struct *p)
 	transfer_busy_time(rq, wts->grp, p, REM_TASK, wallclock);
 	list_del_init(&wts->grp_list);
 	rcu_assign_pointer(wts->grp, NULL);
-	__task_rq_unlock(rq, &rf);
+	__task_rq_unlock(rq, p, &rf);
 
 	if (!list_empty(&grp->tasks)) {
 		empty_group = 0;
@@ -4183,7 +4183,7 @@ add_task_to_group(struct task_struct *p, struct walt_related_thread_group *grp)
 	transfer_busy_time(rq, grp, p, ADD_TASK, wallclock);
 	list_add(&wts->grp_list, &grp->tasks);
 	rcu_assign_pointer(wts->grp, grp);
-	__task_rq_unlock(rq, &rf);
+	__task_rq_unlock(rq, p, &rf);
 
 	_set_preferred_cluster(grp, wallclock);
 

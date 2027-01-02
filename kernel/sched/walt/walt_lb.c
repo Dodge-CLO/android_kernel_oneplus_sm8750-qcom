@@ -425,7 +425,7 @@ static int walt_lb_pull_tasks(int dst_cpu, int src_cpu,
 				 */
 				wts = (struct walt_task_struct *)android_task_vendor_data(p);
 				trace_walt_active_load_balance(p, src_cpu, dst_cpu, wts);
-				success = stop_one_cpu_nowait(src_cpu,
+				success = walt_stop_one_cpu_nowait(src_cpu,
 						stop_walt_lb_active_migration,
 						src_rq, &src_rq->active_balance_work);
 				if (!success)
@@ -780,7 +780,7 @@ void walt_lb_tick(struct rq *rq)
 	raw_spin_unlock_irqrestore(&walt_lb_migration_lock, flags);
 
 	trace_walt_active_load_balance(p, prev_cpu, new_cpu, wts);
-	ret = stop_one_cpu_nowait(prev_cpu,
+	ret = walt_stop_one_cpu_nowait(prev_cpu,
 			stop_walt_lb_active_migration, rq,
 			&rq->active_balance_work);
 	if (!ret)
@@ -1297,7 +1297,7 @@ void sched_walt_oscillate(unsigned int busy_cpu)
 		 */
 		wts = (struct walt_task_struct *)android_task_vendor_data(p);
 		oscillate_cpu = src_cpu;
-		success = stop_one_cpu_nowait(src_cpu,
+		success = walt_stop_one_cpu_nowait(src_cpu,
 				stop_walt_lb_active_migration,
 				src_rq, &src_rq->active_balance_work);
 

@@ -10,7 +10,6 @@
 #include <linux/pm_qos.h>
 #include <linux/sched/cputime.h>
 #include "kernel/sched/sched.h"
-#include "fs/proc/internal.h"
 #include <linux/sched/walt.h>
 #include <linux/jump_label.h>
 
@@ -1598,6 +1597,23 @@ static inline void clear_reserved(int cpu)
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu);
 
 	clear_bit(CPU_RESERVED, &wrq->walt_flags);
+}
+
+/*
+ * stop_one_cpu_nowait() has no return value any more and warns when the
+ * stopper is gone. It goes with the CPU, which cannot happen while
+ * preemption is off.
+ */
+static inline bool walt_stop_one_cpu_nowait(unsigned int cpu, cpu_stop_fn_t fn,
+					    void *arg, struct cpu_stop_work *work)
+{
+	guard(preempt)();
+
+	if (!cpu_online(cpu))
+		return false;
+
+	stop_one_cpu_nowait(cpu, fn, arg, work);
+	return true;
 }
 
 static inline void walt_irq_work_queue(struct irq_work *work)

@@ -199,8 +199,6 @@ static void migrate_tasks(struct rq *dead_rq, struct rq_flags *rf)
 	rq->stop = stop;
 }
 
-void __balance_callbacks(struct rq *rq);
-
 static int drain_rq_cpu_stop(void *data)
 {
 	struct rq *rq = this_rq();
@@ -226,7 +224,7 @@ static int drain_rq_cpu_stop(void *data)
 	 * any subsequent calls to rq_lock... will see an rq->balance_callback set to
 	 * the default (0 or balance_push_callback);
 	 */
-	__balance_callbacks(rq);
+	__balance_callbacks(rq, NULL);
 
 	/* lock is no longer pinned, raw unlock using same flags as locking */
 	raw_spin_rq_unlock_irqrestore(rq, rf.flags);
